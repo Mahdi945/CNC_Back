@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-mongoose.connect('mongodb://127.0.0.1:27017/submitForm')
+mongoose.connect('mongodb+srv://mahdibeyy:REMOVED@cluster1.4qhnmal.mongodb.net/submitForm')
     .then(() => {
         console.log('connected to db !');
     })
