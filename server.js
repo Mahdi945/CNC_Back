@@ -1,17 +1,20 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
-const bodyParser = require('body-parser');
-const submitFormRoute = require('./routes/submitForm.js');  
-
+require('./config/connect.js');
+const submitFormRoute = require('./routes/submitForm.js');
 
 const app = express();
 
-// Use CORS middleware
-app.use(cors({ origin: 'https://projet-murex-delta.vercel.app' }));
+// Allowed front-end origins (comma-separated in CORS_ORIGINS)
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4200,https://projet-murex-delta.vercel.app')
+    .split(',')
+    .map((o) => o.trim());
+app.use(cors({ origin: allowedOrigins }));
 
-app.use(express.json()); 
-app.use(express.urlencoded({ extended: true })); 
-app.use(bodyParser.json()); 
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 app.use('/submitForm', submitFormRoute);
 

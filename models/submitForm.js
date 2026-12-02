@@ -29,9 +29,9 @@ const submitFormSchema = new mongoose.Schema({
     },
     descriptionPanne: {
         type: String,
-        required: false 
+        required: false
     },
-});
+}, { timestamps: true });
 
 // Création du modèle SubmitForm à partir du schéma submitFormSchema
 const SubmitForm = mongoose.model('SubmitForm', submitFormSchema);

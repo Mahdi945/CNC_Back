@@ -1,0 +1,13 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: cnc-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - cnc-mongo-data:/data/db
+
+volumes:
+  cnc-mongo-data:
+    name: cnc-mongo-data
