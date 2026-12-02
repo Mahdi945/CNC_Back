@@ -1,24 +1,11 @@
-require('dotenv').config();
+const app = require('./app');
+const { port } = require('./config/env');
+const { connect } = require('./config/connect');
 
-const express = require('express');
-const cors = require('cors');
-require('./config/connect.js');
-const submitFormRoute = require('./routes/submitForm.js');
+// Run locally with `npm start`; on Vercel the exported app is used as the handler.
+if (require.main === module) {
+    connect().catch(() => {});
+    app.listen(port, () => console.log(`Server running on http://localhost:${port}`));
+}
 
-const app = express();
-
-// Allowed front-end origins (comma-separated in CORS_ORIGINS)
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4200,https://projet-murex-delta.vercel.app')
-    .split(',')
-    .map((o) => o.trim());
-app.use(cors({ origin: allowedOrigins }));
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-app.use('/submitForm', submitFormRoute);
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+module.exports = app;

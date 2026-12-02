@@ -1,15 +1,30 @@
-// Import de Mongoose
 const mongoose = require('mongoose');
+const { mongodbUri } = require('./env');
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cnc';
+let connection = null;
 
-mongoose.connect(MONGODB_URI)
-    .then(() => {
-        console.log(`Connected to MongoDB: ${mongoose.connection.host}:${mongoose.connection.port}/${mongoose.connection.name}`);
-    })
-    .catch((error) => {
-        console.error('Error connecting to MongoDB:', error.message);
-    });
+/** Connects once and reuses the connection (also across serverless invocations). */
+function connect() {
+    if (!connection) {
+        connection = mongoose
+            .connect(mongodbUri, { serverSelectionTimeoutMS: 8000 })
+            .then((m) => {
+                const c = m.connection;
+                console.log(`Connected to MongoDB: ${c.host}:${c.port}/${c.name}`);
+                return m;
+            })
+            .catch((error) => {
+                connection = null;
+                console.error('Error connecting to MongoDB:', error.message);
+                throw error;
+            });
+    }
+    return connection;
+}
 
-// Export de l'objet Mongoose pour utilisation dans d'autres parties de l'application
-module.exports = mongoose;
+/** GridFS bucket where request photos are stored (works locally and on serverless hosts). */
+function photoBucket() {
+    return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'photos' });
+}
+
+module.exports = { connect, photoBucket, mongoose };

@@ -1,0 +1,91 @@
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const C = require('./constants');
+
+// No 0/O/1/I/L to keep codes easy to read over the phone
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function generateTrackingCode() {
+    let code = '';
+    for (let i = 0; i < 6; i++) code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+    return `CNC-${code}`;
+}
+
+const historySchema = new mongoose.Schema(
+    {
+        status: { type: String, enum: C.STATUSES, required: true },
+        note: { type: String, default: '' },
+        at: { type: Date, default: Date.now },
+    },
+    { _id: false }
+);
+
+const photoSchema = new mongoose.Schema(
+    {
+        fileId: { type: mongoose.Schema.Types.ObjectId, required: true },
+        filename: String,
+        contentType: String,
+        size: Number,
+    },
+    { _id: false }
+);
+
+const requestSchema = new mongoose.Schema(
+    {
+        trackingCode: { type: String, unique: true, index: true },
+
+        // What
+        type: { type: String, enum: C.REQUEST_TYPES, default: 'repair' },
+        machineCategory: { type: String, enum: C.MACHINE_CATEGORIES, required: true },
+        machineBrand: { type: String, default: '' },
+        machineModel: { type: String, default: '' },
+        controller: { type: String, default: '' },
+        errorCode: { type: String, default: '' },
+        urgency: { type: String, enum: C.URGENCIES, default: 'normal' },
+        description: { type: String, default: '' },
+        photos: { type: [photoSchema], default: [] },
+
+        // Who
+        company: { type: String, required: true },
+        contactName: { type: String, default: '' },
+        phone: { type: String, required: true },
+        email: { type: String, required: true, lowercase: true },
+        city: { type: String, default: '' },
+        address: { type: String, default: '' },
+        preferredContact: { type: String, enum: C.CONTACT_PREFERENCES, default: 'phone' },
+        language: { type: String, enum: C.LANGUAGES, default: 'fr' },
+
+        // Follow-up (admin)
+        status: { type: String, enum: C.STATUSES, default: 'new', index: true },
+        scheduledAt: { type: Date, default: null },
+        history: { type: [historySchema], default: [] },
+        adminNotes: { type: String, default: '' },
+        source: { type: String, default: 'website' },
+    },
+    { timestamps: true }
+);
+
+requestSchema.index({ createdAt: -1 });
+
+requestSchema.pre('validate', function () {
+    if (!this.trackingCode) this.trackingCode = generateTrackingCode();
+    if (this.isNew && this.history.length === 0) this.history.push({ status: this.status });
+});
+
+/** Fields a customer may see when tracking a request. */
+requestSchema.methods.toPublic = function () {
+    return {
+        trackingCode: this.trackingCode,
+        status: this.status,
+        machineCategory: this.machineCategory,
+        machineBrand: this.machineBrand,
+        machineModel: this.machineModel,
+        urgency: this.urgency,
+        scheduledAt: this.scheduledAt,
+        createdAt: this.createdAt,
+        updatedAt: this.updatedAt,
+        history: this.history.map((h) => ({ status: h.status, at: h.at })),
+    };
+};
+
+module.exports = mongoose.model('Request', requestSchema);

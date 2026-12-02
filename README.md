@@ -1,17 +1,18 @@
 # CNC_Back
 
-Express + MongoDB backend for the CNC Service site ([CNC_Front](https://github.com/Mahdi945/CNC_Front)).
-Each contact-form submission is saved in MongoDB and (optionally) e-mailed.
+Express + MongoDB API for the CNC Service website ([CNC_Front](https://github.com/Mahdi945/CNC_Front)).
+It stores repair requests (with photos in GridFS), lets customers track them by code, e-mails Mongi Bey and the customer (FR / AR / EN), and serves the admin area.
 
 ## Run locally
 
-Requirements: Node 18+, Docker Desktop.
+Requirements: Node 20.19+, Docker Desktop.
 
 ```bash
-cp .env.example .env        # then fill in the values
-docker compose up -d        # starts MongoDB on localhost:27017 (data kept in the "cnc-mongo-data" volume)
+cp .env.example .env                               # then fill in the values
+docker compose up -d                               # MongoDB on localhost:27017, data in the "cnc-mongo-data" volume
 npm install
-npm start                   # http://localhost:3000
+npm run setup-admin -- you@example.com 'a-strong-password'   # creates the admin login in .env
+npm run dev                                        # http://localhost:3000, restarts on changes
 ```
 
 ## Environment variables (`.env`)
@@ -20,14 +21,28 @@ npm start                   # http://localhost:3000
 |---|---|
 | `PORT` | Port of the API (default `3000`) |
 | `MONGODB_URI` | MongoDB connection string (default `mongodb://127.0.0.1:27017/cnc`) |
-| `CORS_ORIGINS` | Comma-separated front-end origins allowed to call the API |
-| `GMAIL_USER` | Gmail account that **sends** the notification e-mail |
-| `GMAIL_APP_PASSWORD` | App password of that Gmail account (leave empty to disable e-mails) |
-| `MAIL_TO` | Address that **receives** the notification (defaults to `GMAIL_USER`) |
+| `CORS_ORIGINS` | Comma-separated website origins allowed to call the API |
+| `SITE_URL` | Public URL of the website, used for links in e-mails |
+| `GMAIL_USER` | Gmail account that **sends** the e-mails |
+| `GMAIL_APP_PASSWORD` | App password of that account (leave empty to send no e-mails) |
+| `MAIL_TO` | Address that **receives** new-request alerts (defaults to `GMAIL_USER`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET` | Admin login, written by `npm run setup-admin` |
 
-Never commit `.env`: it is git-ignored. On Vercel, set these in Project → Settings → Environment Variables.
+Never commit `.env`: it is git-ignored. On Vercel, set the same variables in Project → Settings → Environment Variables (with a MongoDB Atlas URI).
 
 ## API
 
-- `POST /submitForm/ajout` – save a submission (`nomSociete`, `telephone`, `email`, `typeMachine`, `refMachine` required; `adresseSociete`, `descriptionPanne` optional)
-- `GET /submitForm` – list submissions, newest first
+Public:
+
+- `POST /api/requests` (multipart): create a request, up to 5 photos of 8 MB. Returns the tracking code (`CNC-XXXXXX`). Rate-limited.
+- `GET /api/requests/track?code=&contact=`: status of a request; `contact` is the e-mail or phone used.
+- `GET /api/health`
+- `POST /submitForm/ajout`: old form endpoint, kept for compatibility.
+
+Admin (Bearer token from `POST /api/auth/login`):
+
+- `GET /api/admin/requests`: list with filters `status` (`open` = not finished), `urgency`, `machine`, `q`, `page`
+- `GET /api/admin/requests/export.csv`: same filters, for Excel
+- `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visit date, notes and can e-mail the customer
+- `GET /api/admin/photos/:fileId`
+- `GET /api/admin/stats`: totals, by status and machine, last 30 days, average resolution time

@@ -1,80 +1,39 @@
+// Legacy endpoint used by the old version of the website (POST /submitForm/ajout).
+// It maps the old form fields onto the new Request model so old deployments keep working.
 const express = require('express');
+const { createRequestSchema } = require('./validation');
+const { createRequest } = require('./requests');
+
 const router = express.Router();
-const nodemailer = require('nodemailer');
-const SubmitForm = require('../models/submitForm.js');
 
-// Configuration du transporter Nodemailer (optionnel : seulement si les identifiants sont définis dans .env)
-const mailEnabled = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
-const transporter = mailEnabled
-    ? nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-            user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD
-        }
-    })
-    : null;
+const LEGACY_MACHINES = {
+    'Tour CNC': 'cnc_lathe',
+    'Fraiseuse CNC': 'cnc_milling',
+    "Centre d'usinage": 'machining_center',
+    'Machine à bois routeur': 'cnc_router',
+    "Machine d'équipement laser": 'laser_plasma',
+};
 
-const escapeHtml = (value) => String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-// Route POST pour l'ajout d'une soumission de formulaire
-router.post('/ajout', async (req, res) => {
-    const { nomSociete, telephone, email, adresseSociete, typeMachine, refMachine, descriptionPanne } = req.body;
-
-    // 1. Enregistrement dans MongoDB
-    let saved;
+router.post('/ajout', async (req, res, next) => {
+    const b = req.body || {};
+    const parsed = createRequestSchema.safeParse({
+        machineCategory: LEGACY_MACHINES[b.typeMachine] || 'other',
+        machineModel: b.refMachine,
+        description: b.descriptionPanne,
+        company: b.nomSociete,
+        phone: b.telephone,
+        email: b.email,
+        address: b.adresseSociete,
+        language: 'fr',
+    });
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues.map((i) => i.message).join(', ') });
     try {
-        saved = await SubmitForm.create({
-            nomSociete, telephone, email, adresseSociete, typeMachine, refMachine, descriptionPanne
-        });
+        const { request, emails } = await createRequest({ ...parsed.data, source: 'legacy-form' });
+        await emails;
+        res.status(200).json({ message: 'Formulaire ajouté avec succès', trackingCode: request.trackingCode });
     } catch (error) {
-        if (error.name === 'ValidationError') {
-            return res.status(400).json({ error: error.message });
-        }
-        console.error('Error saving submission:', error);
-        return res.status(500).json({ error: 'Internal server error' });
-    }
-
-    // 2. Envoi de l'e-mail (une erreur d'envoi ne fait pas échouer la soumission)
-    if (mailEnabled) {
-        try {
-            const info = await transporter.sendMail({
-                from: process.env.GMAIL_USER,
-                to: process.env.MAIL_TO || process.env.GMAIL_USER,
-                subject: 'Nouvelle soumission de formulaire',
-                html: `
-                    <p><strong>Nom de la société:</strong> ${escapeHtml(nomSociete)}</p>
-                    <p><strong>Le numéro de telephone:</strong> ${escapeHtml(telephone)}</p>
-                    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-                    <p><strong>Adresse:</strong> ${escapeHtml(adresseSociete)}</p>
-                    <p><strong>Type de machine:</strong> ${escapeHtml(typeMachine)}</p>
-                    <p><strong>Référence de la machine:</strong> ${escapeHtml(refMachine)}</p>
-                    <p><strong>Description de la panne:</strong> ${escapeHtml(descriptionPanne)}</p>
-                `
-            });
-            console.log('E-mail sent:', info.response);
-        } catch (error) {
-            console.error('Error sending email (submission was still saved):', error.message);
-        }
-    }
-
-    res.status(200).json({ message: 'Formulaire ajouté avec succès', id: saved._id });
-});
-
-// Route GET pour lister les soumissions (les plus récentes d'abord)
-router.get('/', async (req, res) => {
-    try {
-        const submissions = await SubmitForm.find().sort({ createdAt: -1 });
-        res.json(submissions);
-    } catch (error) {
-        console.error('Error listing submissions:', error);
-        res.status(500).json({ error: 'Internal server error' });
+        next(error);
     }
 });
 
-// Export du routeur pour utilisation dans d'autres parties de l'application
 module.exports = router;
