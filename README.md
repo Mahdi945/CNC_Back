@@ -35,9 +35,7 @@ Never commit `.env`: it is git-ignored. On Vercel, set the same variables in Pro
 Public:
 
 - `POST /api/requests` (multipart): create a request, up to 5 photos, 4 MB in total (Vercel refuses bodies over 4.5 MB; the website shrinks photos before sending). Returns the tracking code (`CNC-XXXXXX`). Rate-limited per IP; the limits are counted in MongoDB (`ratelimits` collection) so they hold on serverless hosts. At most 3 confirmation e-mails per address and day.
-  - Place of the job (required): `city`, one of the 24 governorates (French names, list in `models/constants.js`), and `address` (5+ characters). The address is either checked or confirmed:
-    - checked: the customer picked it from the form's OpenStreetMap suggestions (Photon, searched in the chosen governorate); the form sends `lat`, `lng` (must be in Tunisia) and `addressLabel`, stored as `place` with `source: 'search'`;
-    - confirmed: not found by the search; the customer ticks a box and the form sends `addressConfirmed=true`; `place` stays empty and the workshop e-mail and admin page say the address is not checked.
+  - Place of the job (required): `city`, one of the 24 governorates (French names, list in `models/constants.js`), and `address` (5+ characters). The website builds the address from three fields: street number (optional), street and town, e.g. `14 Rue Socrate, Bir El Bey`. It is not checked against a map; the admin page and the e-mail link to a Google Maps search of it. A point (`lat`, `lng` in Tunisia, `addressLabel`) is still accepted and stored as `place` if sent.
 
     The workshop e-mail, the admin page and the export show the place with Google Maps and route links. The old site's `POST /submitForm/ajout` keeps the place optional and the city free.
 - `POST /api/requests/track` `{ code, contact }`: status of a request; `contact` is the e-mail or phone used (POST so it never appears in URLs or logs).

@@ -101,7 +101,7 @@ function placeNote(place) {
     }
     return place.kind === 'link'
         ? 'Lien Google Maps envoyé par le client'
-        : 'Adresse non vérifiée (introuvable sur la carte, confirmée par le client) — à confirmer au téléphone';
+        : 'Adresse tapée par le client (la carte montre une position approximative) — à confirmer au téléphone';
 }
 
 const target = (place) => (place.point ? `${place.point.lat},${place.point.lng}` : place.query);

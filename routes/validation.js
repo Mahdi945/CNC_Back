@@ -40,9 +40,9 @@ const requestFields = {
 };
 
 /**
- * Website form: the governorate is chosen from the list of 24 and the address is required. The form checks the
- * address against OpenStreetMap: when the customer picks a suggestion, its point is sent (lat, lng, addressLabel);
- * otherwise the customer must confirm the address is correct (addressConfirmed).
+ * Website form: the governorate is chosen from the list of 24 and the address is required (the form builds it from
+ * street number, street and town: "14 Rue Socrate, Bir El Bey"). A point (lat, lng, addressLabel) is still accepted
+ * but no longer required; addressConfirmed is accepted and ignored (sent by an earlier version of the form).
  */
 const createRequestSchema = z
     .object({
@@ -56,8 +56,7 @@ const createRequestSchema = z
     })
     .refine((d) => (d.lat === undefined) === (d.lng === undefined), { message: 'Latitude and longitude go together', path: ['lat'] })
     .refine((d) => d.lat === undefined || inTunisia(d.lat, d.lng), { message: 'The address must be in Tunisia', path: ['lat'] })
-    .refine((d) => d.lat !== undefined || d.addressConfirmed, { message: 'Choose the address in the list or confirm it', path: ['address'] })
-    // A checked address is stored as "place" (its point is used for the map and the route)
+    // A point, when sent, is stored as "place" (its point is used for the map and the route)
     .transform(({ lat, lng, addressLabel, addressConfirmed, ...rest }) => ({
         ...rest,
         place: lat === undefined
