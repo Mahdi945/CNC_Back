@@ -1,6 +1,7 @@
 const geo = require('../services/geo');
 const express = require('express');
 const Request = require('../models/Request');
+const { visitsOf } = Request;
 const Review = require('../models/Review');
 const Visit = require('../models/Visit');
 const C = require('../models/constants');
@@ -74,12 +75,13 @@ router.get('/requests', async (req, res, next) => {
 router.get('/requests/export.csv', async (req, res, next) => {
     try {
         const items = await Request.find(buildFilter(req.query)).sort({ createdAt: -1 }).lean();
-        const cols = ['trackingCode', 'createdAt', 'status', 'scheduledAt', 'urgency', 'type', 'machineCategory', 'machineBrand',
+        const cols = ['trackingCode', 'createdAt', 'status', 'visits', 'urgency', 'type', 'machineCategory', 'machineBrand',
             'machineModel', 'controller', 'errorCode', 'company', 'contactName', 'phone', 'email', 'preferredContact', 'city',
             'address', 'googleMaps', 'location', 'description', 'adminNotes'];
         const row = (r) => {
             const place = geo.bestPlace(r);
-            return { ...r, googleMaps: place ? geo.mapsUrl(place) : '', location: geo.placeNote(place) };
+            const visits = visitsOf(r).map((v) => `${tunisDateTime(v.at)}${v.label ? ` (${v.label})` : ''}`).join(' | ');
+            return { ...r, visits, googleMaps: place ? geo.mapsUrl(place) : '', location: geo.placeNote(place) };
         };
         const csv = [cols.join(';'), ...items.map(row).map((r) => cols.map((c) => csvCell(r[c], c)).join(';'))].join('\r\n');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -95,36 +97,64 @@ router.get('/requests/:id', async (req, res, next) => {
     try {
         const request = await Request.findById(req.params.id).lean();
         if (!request) return res.status(404).json({ error: 'Request not found' });
-        res.json(request);
+        res.json(forAdmin(request));
     } catch (error) {
         next(error);
     }
 });
 
-// PATCH /api/admin/requests/:id { status?, scheduledAt?, note?, adminNotes?, notifyCustomer? }
+/** A request as the admin page reads it: the visits always in "visits", the old single date folded in. */
+function forAdmin(request) {
+    const { scheduledAt, ...rest } = request;
+    return { ...rest, visits: visitsOf(request) };
+}
+
+// PATCH /api/admin/requests/:id { status?, visits?, note?, adminNotes?, notifyCustomer? }
 router.patch('/requests/:id', validate(updateRequestSchema), async (req, res, next) => {
     try {
         const request = await Request.findById(req.params.id);
         if (!request) return res.status(404).json({ error: 'Request not found' });
-        const { status, scheduledAt, note, adminNotes, notifyCustomer } = req.body;
+        const { status, visits, note, adminNotes, notifyCustomer } = req.body;
 
-        const dateBefore = request.scheduledAt?.getTime() ?? null;
-        if (scheduledAt !== undefined) request.scheduledAt = scheduledAt ? new Date(scheduledAt) : null;
-        const dateChanged = (request.scheduledAt?.getTime() ?? null) !== dateBefore;
-        if (adminNotes !== undefined) request.adminNotes = adminNotes;
+        // Visits: the customer hears about a new or moved one, or one still to come that was taken off
+        const now = Date.now();
+        const before = new Set(visitsOf(request).map((v) => v.at.getTime()));
+        if (visits !== undefined) {
+            // Sorted by date; two visits at the same time are one
+            request.visits = visits
+                .map((v) => ({ at: new Date(v.at), label: v.label }))
+                .sort((a, b) => a.at - b.at)
+                .filter((v, i, list) => i === 0 || v.at.getTime() !== list[i - 1].at.getTime());
+            request.scheduledAt = null;
+        }
+        const after = visitsOf(request);
+        const afterTimes = new Set(after.map((v) => v.at.getTime()));
+        const addedVisits = after.filter((v) => !before.has(v.at.getTime()) && v.at.getTime() > now);
+        const visitsChanged = addedVisits.length > 0 || [...before].some((t) => t > now && !afterTimes.has(t));
+
         const statusChanged = Boolean(status) && status !== request.status;
+        // "Planifiée" means a visit is coming (from 12 h ago, for a visit entered late): refuse a request that becomes
+        // "Planifiée" without one, or that stays so while its visit to come is taken off. One whose visit is simply over
+        // can still be saved (a message, a label).
+        const coming = (list) => list.some((v) => v.at.getTime() > now - 12 * 3600e3);
+        const plannedAfter = (statusChanged ? status : request.status) === 'scheduled';
+        const hadComing = coming([...before].map((t) => ({ at: new Date(t) })));
+        if (plannedAfter && !coming(after) && (statusChanged || hadComing)) {
+            return res.status(400).json({ error: 'A scheduled request needs a visit date' });
+        }
+        if (adminNotes !== undefined) request.adminNotes = adminNotes;
         if (statusChanged) request.status = status;
         if (statusChanged || note) request.history.push({ status: request.status, note: note || '' });
         await request.save();
 
-        // The customer hears about a new status, a new (or moved) visit date, or a message
-        const newsForCustomer = statusChanged || Boolean(note) || (dateChanged && Boolean(request.scheduledAt));
+        // The customer hears about a new status, a change in the visits, or a message
+        const newsForCustomer = statusChanged || Boolean(note) || visitsChanged;
         // 'none' (nothing to send), 'sent', 'disabled' (e-mail not set up on the server) or 'failed'
         let notification = 'none';
         if (notifyCustomer && newsForCustomer) {
-            notification = (await mailer.notifyStatusChange(request, { note, statusChanged, dateChanged })).status;
+            notification = (await mailer.notifyStatusChange(request, { note, statusChanged, addedVisits, visitsChanged })).status;
         }
-        res.json({ ...request.toObject(), notification });
+        res.json({ ...forAdmin(request.toObject()), notification });
     } catch (error) {
         next(error);
     }

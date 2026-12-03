@@ -69,7 +69,11 @@ const legacyRequestSchema = z.object(requestFields);
 
 const updateRequestSchema = z.object({
     status: z.enum(C.STATUSES).optional(),
-    scheduledAt: z.union([z.iso.datetime({ offset: true }), z.null()]).optional(),
+    // The whole list of visits as it should be (replaces the previous one)
+    visits: z
+        .array(z.object({ at: z.iso.datetime({ offset: true }), label: z.string().trim().max(120).optional().default('') }))
+        .max(20)
+        .optional(),
     note: z.string().trim().max(2000).optional(),
     adminNotes: z.string().max(10000).optional(),
     notifyCustomer: z.boolean().optional().default(false),

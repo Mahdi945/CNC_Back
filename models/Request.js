@@ -20,6 +20,15 @@ const historySchema = new mongoose.Schema(
     { _id: false }
 );
 
+/** One visit on site: a repair can take several (diagnosis, then fitting the part…). */
+const visitSchema = new mongoose.Schema(
+    {
+        at: { type: Date, required: true },
+        label: { type: String, default: '' }, // what the visit is for, shown to the customer ("Diagnostic")
+    },
+    { _id: false }
+);
+
 const photoSchema = new mongoose.Schema(
     {
         fileId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -71,7 +80,8 @@ const requestSchema = new mongoose.Schema(
 
         // Follow-up (admin)
         status: { type: String, enum: C.STATUSES, default: 'new', index: true },
-        scheduledAt: { type: Date, default: null },
+        visits: { type: [visitSchema], default: [] }, // sorted by date
+        scheduledAt: { type: Date, default: null }, // before visits: the one visit date (read through visitsOf)
         history: { type: [historySchema], default: [] },
         adminNotes: { type: String, default: '' },
         source: { type: String, default: 'website' },
@@ -95,11 +105,25 @@ requestSchema.methods.toPublic = function () {
         machineBrand: this.machineBrand,
         machineModel: this.machineModel,
         urgency: this.urgency,
-        scheduledAt: this.scheduledAt,
+        visits: visitsOf(this).map(({ at, label }) => ({ at, label })),
         createdAt: this.createdAt,
         updatedAt: this.updatedAt,
         history: this.history.map((h) => ({ status: h.status, at: h.at })),
     };
 };
 
+/**
+ * The visits of a request (document or plain object), sorted by date.
+ * Requests saved before visits existed kept their one date in scheduledAt: it counts as a visit.
+ */
+function visitsOf(request) {
+    const list = request.visits?.length
+        ? request.visits.map((v) => ({ at: new Date(v.at), label: v.label || '' }))
+        : request.scheduledAt
+          ? [{ at: new Date(request.scheduledAt), label: '' }]
+          : [];
+    return list.sort((a, b) => a.at - b.at);
+}
+
 module.exports = mongoose.model('Request', requestSchema);
+module.exports.visitsOf = visitsOf;

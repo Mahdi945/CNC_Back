@@ -1,4 +1,5 @@
 const geo = require('./geo');
+const { visitsOf } = require('../models/Request');
 const nodemailer = require('nodemailer');
 const { mail, siteUrl } = require('../config/env');
 const logo = require('./email-logo');
@@ -10,11 +11,11 @@ const transporter = enabled
 
 // Same contact details and colours as the website
 const SITE = {
-    phone: '+21698209018',
-    phoneDisplay: '+216 98 209 018',
+    // One number for calls and WhatsApp
+    phone: '+21699209018',
+    phoneDisplay: '+216 99 209 018',
     whatsapp: '21699209018',
-    whatsappDisplay: '+216 99 209 018',
-    email: 'mongi.bey@gmail.com',
+    email: 'cncservice.tu@gmail.com',
     linkedin: 'https://www.linkedin.com/in/cnc-tunisie-b411b5b9/',
     facebook: 'https://www.facebook.com/maintenance.tn/',
     maps: 'https://www.google.com/maps/search/?api=1&query=Bir+El+Bey+Hammam+Lif+Ben+Arous+Tunisie',
@@ -84,6 +85,11 @@ const T = {
         messageTitle: 'Nouveau message concernant votre demande',
         statusLabel: 'Statut',
         scheduledLabel: 'Date d’intervention',
+        scheduledLabelMany: 'Interventions prévues',
+        planSubject: (code) => `Demande ${code} : planning modifié`,
+        planTitle: 'Le planning de votre intervention a changé',
+        planPreheader: 'Le planning des interventions a été modifié.',
+        noVisitText: 'Aucune intervention n’est prévue pour le moment : Mongi Bey vous recontacte pour fixer une date.',
         noteFrom: 'Message de Mongi Bey',
         cancelledText: 'Cette demande a été annulée. Pour toute question, contactez-nous.',
         reviewTitle: 'Votre avis compte',
@@ -147,6 +153,11 @@ const T = {
         messageTitle: 'New message about your request',
         statusLabel: 'Status',
         scheduledLabel: 'Visit date',
+        scheduledLabelMany: 'Scheduled visits',
+        planSubject: (code) => `Request ${code}: schedule changed`,
+        planTitle: 'Your visit schedule has changed',
+        planPreheader: 'The visit schedule has been updated.',
+        noVisitText: 'No visit is scheduled for now: Mongi Bey will contact you to set a date.',
         noteFrom: 'Message from Mongi Bey',
         cancelledText: 'This request has been cancelled. If you have any question, contact us.',
         reviewTitle: 'Your opinion matters',
@@ -210,6 +221,11 @@ const T = {
         messageTitle: 'رسالة جديدة بخصوص طلبكم',
         statusLabel: 'الحالة',
         scheduledLabel: 'موعد التدخل',
+        scheduledLabelMany: 'مواعيد التدخل',
+        planSubject: (code) => `الطلب ${code}: تغيير في المواعيد`,
+        planTitle: 'تم تغيير مواعيد التدخل',
+        planPreheader: 'تم تحديث مواعيد التدخل.',
+        noVisitText: 'لا يوجد موعد تدخل حاليًا: سيتصل بكم منجي باي لتحديد موعد.',
         noteFrom: 'رسالة من منجي باي',
         cancelledText: 'تم إلغاء هذا الطلب. لأي سؤال، اتصلوا بنا.',
         reviewTitle: 'رأيكم يهمّنا',
@@ -377,7 +393,7 @@ ${inner}
     <td class="col" width="55%" style="vertical-align:top;padding:20px ${rtl ? '0 0 0 16px' : '16px 0 0'};text-align:${align};font-size:14px;line-height:1.75;color:#b4c2d6">
       ${footLabel(L.fContact)}
       <span style="color:#8193ab">${esc(L.fPhone)}</span>&nbsp; <a href="tel:${SITE.phone}" style="color:#ffffff;text-decoration:none;font-weight:600">${ltr(SITE.phoneDisplay)}</a><br>
-      <span style="color:#8193ab">WhatsApp</span>&nbsp; <a href="https://wa.me/${SITE.whatsapp}" style="color:#ffffff;text-decoration:none;font-weight:600">${ltr(SITE.whatsappDisplay)}</a><br>
+      <span style="color:#8193ab">WhatsApp</span>&nbsp; <a href="https://wa.me/${SITE.whatsapp}" style="color:#ffffff;text-decoration:none;font-weight:600">${ltr(SITE.phoneDisplay)}</a><br>
       <span style="color:#8193ab">${esc(L.fMail)}</span>&nbsp; <a href="mailto:${SITE.email}" style="color:#ffffff;text-decoration:none;font-weight:600">${SITE.email}</a>
     </td>
     <td class="col" width="45%" style="vertical-align:top;padding:20px 0 0;text-align:${align};font-size:14px;line-height:1.75;color:#b4c2d6">
@@ -438,24 +454,33 @@ ${contactButtons(lang)}`;
 }
 
 /**
- * Customer: a change on their request (new status, new visit date, or a message).
- * @param {{ note?: string, statusChanged?: boolean, dateChanged?: boolean }} change
+ * Customer: a change on their request (new status, visits added, moved or taken off, or a message).
+ * @param {{ note?: string, statusChanged?: boolean, addedVisits?: {at: Date}[], visitsChanged?: boolean }} change
  */
-function buildStatusChange(request, { note = '', statusChanged = false, dateChanged = false } = {}) {
+function buildStatusChange(request, { note = '', statusChanged = false, addedVisits = [], visitsChanged = false } = {}) {
     const lang = request.language;
     const L = t(lang);
     const rtl = L.dir === 'rtl';
     const font = rtl ? FONT_AR : DISPLAY;
     const statusText = L.status[request.status] || request.status;
-    const showDate = request.scheduledAt && (request.status === 'scheduled' || dateChanged);
-    const dateShort = request.scheduledAt ? fmtDate(lang, request.scheduledAt, 'medium') : '';
-    const heading = statusChanged ? L.statusTitle : dateChanged ? L.dateTitle : L.messageTitle;
+    const cancelled = request.status === 'cancelled';
+    const closed = cancelled || request.status === 'done';
+    // Visits still to come (from 3 h ago: one under way still counts)
+    const upcoming = visitsOf(request).filter((v) => v.at.getTime() > Date.now() - 3 * 3600e3);
+    const showVisits = !closed && upcoming.length > 0 && (visitsChanged || statusChanged);
+    const dateShort = addedVisits.length ? fmtDate(lang, addedVisits[0].at, 'medium') : '';
+    const heading = statusChanged ? L.statusTitle : addedVisits.length ? L.dateTitle : visitsChanged ? L.planTitle : L.messageTitle;
     const subject = statusChanged
         ? L.statusSubject(request.trackingCode, statusText)
-        : dateChanged && request.scheduledAt
+        : addedVisits.length
           ? L.dateSubject(request.trackingCode, dateShort)
-          : L.messageSubject(request.trackingCode);
-    const cancelled = request.status === 'cancelled';
+          : visitsChanged
+            ? L.planSubject(request.trackingCode)
+            : L.messageSubject(request.trackingCode);
+    const visitRows = upcoming
+        .map((v, i) => `<div style="font-family:${font};font-size:${i ? 16 : 19}px;font-weight:700;color:${C.text};margin-top:${i ? 10 : 2}px">${esc(fmtDate(lang, v.at, 'full'))}</div>${
+            v.label ? `<div style="font-size:14px;color:${C.muted}">${esc(v.label)}</div>` : ''}`)
+        .join('');
     const badge = `<span style="display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px;${
         cancelled ? `background:${C.redSoft};color:#991b1b` : `background:${C.accentSoft};color:${C.accentDeep}`
     }">${esc(statusText)}</span>`;
@@ -464,10 +489,11 @@ function buildStatusChange(request, { note = '', statusChanged = false, dateChan
 ${title(heading, font)}
 <p style="margin:0 0 18px;color:${C.muted};font-size:14px">${esc(L.statusLabel)} &nbsp;${badge} &nbsp;<span dir="ltr" style="font-family:Consolas,'Courier New',monospace;color:${C.text}">${esc(request.trackingCode)}</span></p>
 ${cancelled ? `<p style="margin:0">${esc(L.cancelledText)}</p>` : tracker(lang, request.status)}
-${showDate ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:${C.accentSoft};border:1px solid #ffd8b0;border-radius:14px">
-<tr><td width="56" align="center" style="padding:16px 0 16px 16px;font-size:26px">&#128197;</td>
-<td style="padding:16px 18px"><div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.accentDeep};font-weight:700">${esc(L.scheduledLabel)}</div>
-<div style="font-family:${font};font-size:19px;font-weight:700;color:${C.text};margin-top:2px">${esc(fmtDate(lang, request.scheduledAt, 'full'))}</div></td></tr></table>` : ''}
+${showVisits ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:${C.accentSoft};border:1px solid #ffd8b0;border-radius:14px">
+<tr><td width="56" align="center" valign="top" style="padding:16px 0 16px 16px;font-size:26px">&#128197;</td>
+<td style="padding:16px 18px"><div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.accentDeep};font-weight:700">${esc(upcoming.length > 1 ? L.scheduledLabelMany : L.scheduledLabel)}</div>
+${visitRows}</td></tr></table>` : ''}
+${!closed && visitsChanged && !upcoming.length ? `<p style="margin:22px 0 0">${esc(L.noVisitText)}</p>` : ''}
 ${note ? `<div style="margin:22px 0 0;padding:14px 18px;background:${C.soft};${quoteBorder}:4px solid ${C.accent};border-radius:10px">
 <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.muted};font-weight:700;margin-bottom:6px">${esc(L.noteFrom)}</div>
 <div style="color:${C.text};font-size:15px">${nl2br(note)}</div></div>` : ''}
@@ -477,7 +503,11 @@ ${request.status === 'done' && statusChanged ? `<div style="margin:24px 0 0;padd
 ${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}#avis`, esc(L.reviewButton))}</div>` : ''}
 <p style="margin:26px 0 0">${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}`, esc(L.track), request.status === 'done' && statusChanged ? { bg: C.card, color: C.text, border: C.line } : undefined)}</p>
 ${contactButtons(lang)}`;
-    const preheader = showDate && dateChanged ? L.datePreheader(dateShort) : L.statusPreheader(statusText);
+    const preheader = addedVisits.length && !closed
+        ? L.datePreheader(dateShort)
+        : visitsChanged && !statusChanged
+          ? L.planPreheader
+          : L.statusPreheader(statusText);
     return { to: request.email, replyTo: SITE.email, subject, html: layout(lang, inner, { preheader }) };
 }
 

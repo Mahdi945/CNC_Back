@@ -49,7 +49,7 @@ Admin (Bearer token from `POST /api/auth/login`):
 
 - `GET /api/admin/requests`: list with filters `status` (`open` = not finished), `urgency`, `machine`, `q`, `page`
 - `GET /api/admin/requests/export.csv`: same filters, for Excel
-- `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visit date, notes and can e-mail the customer (on a new status, a new visit date or a message); its answer says in `notification` whether the e-mail was `sent`, `failed`, `disabled` or not needed (`none`)
+- `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visits (`visits: [{ at, label }]`, the whole list; "scheduled" needs one to come), notes and can e-mail the customer (on a new status, a visit added, moved or taken off, or a message); its answer says in `notification` whether the e-mail was `sent`, `failed`, `disabled` or not needed (`none`)
 - `GET /api/admin/photos/:fileId`
 - `GET /api/admin/stats`: totals, by status and machine, last 30 days, average resolution time
 - `GET /api/admin/traffic?days=7|30|90`: website visitors, page views, sources, pages, countries, devices, languages, hours, contact clicks, form funnel, requests and the request rate (counted visitors who sent the form, out of counted visitors), with the period before for comparison

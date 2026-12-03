@@ -28,6 +28,13 @@ const base = {
     preferredContact: 'whatsapp',
     status: 'new',
 };
+/** A date some days from now at a given hour (so the previews always show visits still to come) */
+const day = (days, hour) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(Math.floor(hour), (hour % 1) * 60, 0, 0);
+    return d;
+};
 const photos = [{ filename: 'armoire.jpg' }, { filename: 'ecran-alarme.jpg' }];
 
 const emails = {
@@ -37,9 +44,16 @@ const emails = {
     'customer-confirm-ar': mailer.buildConfirm({ ...base, language: 'ar' }),
     'customer-confirm-en': mailer.buildConfirm({ ...base, urgency: 'normal', language: 'en' }),
     'customer-scheduled-fr': mailer.buildStatusChange(
-        { ...base, language: 'fr', status: 'scheduled', scheduledAt: new Date('2026-12-08T09:30:00+01:00') },
-        { statusChanged: true, dateChanged: true, note: 'Je passerai avec le variateur de rechange. Merci de prévoir l’accès à l’armoire.' },
+        { ...base, language: 'fr', status: 'scheduled', visits: [{ at: day(3, 9.5), label: 'Diagnostic' }] },
+        { statusChanged: true, addedVisits: [{ at: day(3, 9.5) }], visitsChanged: true, note: 'Je passerai avec le variateur de rechange. Merci de prévoir l’accès à l’armoire.' },
     ),
+    // A second visit added while waiting for the part (no change of status)
+    'customer-second-visit-ar': mailer.buildStatusChange(
+        { ...base, language: 'ar', status: 'waiting_parts', visits: [{ at: day(-2, 9), label: 'Diagnostic' }, { at: day(6, 14), label: 'Montage de la carte' }] },
+        { addedVisits: [{ at: day(6, 14) }], visitsChanged: true },
+    ),
+    // The planned visit was taken off, nothing else planned yet
+    'customer-visit-removed-en': mailer.buildStatusChange({ ...base, language: 'en', status: 'in_progress', visits: [] }, { visitsChanged: true }),
     'customer-in-progress-ar': mailer.buildStatusChange({ ...base, language: 'ar', status: 'in_progress' }, { statusChanged: true }),
     'customer-done-en': mailer.buildStatusChange({ ...base, language: 'en', status: 'done' }, { statusChanged: true, note: 'The machine is running again. Thank you for your trust.' }),
     'customer-cancelled-fr': mailer.buildStatusChange({ ...base, language: 'fr', status: 'cancelled' }, { statusChanged: true }),
