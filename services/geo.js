@@ -35,12 +35,6 @@ function isMapsUrl(text) {
     return host.startsWith('maps.') || url.pathname.startsWith('/maps');
 }
 
-/** Short links (maps.app.goo.gl/…) hide the point: it is only known after following them. */
-const isShortMapsUrl = (text) => {
-    const url = parseUrl(text);
-    return !!url && (url.hostname === 'maps.app.goo.gl' || url.hostname === 'goo.gl');
-};
-
 /** What the customer may type in the "Google Maps link" field: a Google Maps link or "lat, lng". */
 const isLocationText = (text) => (parseUrl(text) ? isMapsUrl(text) : !!parsePoint(text));
 
@@ -70,35 +64,6 @@ function parsePoint(text) {
     return null;
 }
 
-/**
- * Finds the point behind a Google Maps link, following short links (maps.app.goo.gl) to Google only.
- * Never throws: resolves to { lat, lng } or null.
- */
-async function pointFromLink(link, { timeoutMs = 3500 } = {}) {
-    const direct = parsePoint(link);
-    if (direct || !isShortMapsUrl(link)) return direct;
-    const deadline = AbortSignal.timeout(timeoutMs);
-    let current = String(link).trim();
-    try {
-        for (let hop = 0; hop < 3; hop++) {
-            const res = await fetch(current, { method: 'GET', redirect: 'manual', signal: deadline, headers: { 'user-agent': 'Mozilla/5.0' } });
-            res.body?.cancel().catch(() => {});
-            const location = res.headers.get('location');
-            if (!location || res.status < 300 || res.status >= 400) return null;
-            const next = new URL(location, current);
-            // Google's cookie page (EU) carries the real address in "continue"
-            const target = next.hostname === 'consent.google.com' ? next.searchParams.get('continue') || '' : next.href;
-            const point = parsePoint(target);
-            if (point) return point;
-            if (!isMapsUrl(target)) return null; // only ever follow Google Maps
-            current = target;
-        }
-    } catch {
-        /* timeout, network: the link itself stays usable */
-    }
-    return null;
-}
-
 /** Rough box around Tunisia: a confirmed place outside it is a mistake. */
 const inTunisia = (lat, lng) => lat >= 30.2 && lat <= 37.6 && lng >= 7.4 && lng <= 11.7;
 
@@ -107,7 +72,7 @@ const PLACE_SOURCES = ['gps', 'link', 'search', 'pin'];
 const SOURCE_LABEL = {
     gps: 'position GPS du téléphone',
     link: 'lien Google Maps',
-    search: 'adresse trouvée sur la carte',
+    search: 'adresse vérifiée sur OpenStreetMap',
     pin: 'repère placé à la main',
 };
 
@@ -118,7 +83,7 @@ const SOURCE_LABEL = {
  */
 function bestPlace(request) {
     const p = request.place;
-    if (p?.lat != null) return { kind: 'confirmed', point: { lat: p.lat, lng: p.lng }, source: p.source, accuracy: p.accuracy };
+    if (p?.lat != null) return { kind: 'confirmed', point: { lat: p.lat, lng: p.lng }, source: p.source, accuracy: p.accuracy, label: p.label };
     const linkPoint = parsePoint(request.mapsLink);
     if (linkPoint) return { kind: 'link', point: linkPoint };
     const query = [request.address, request.city].map((s) => String(s || '').trim()).filter(Boolean).join(', ');
@@ -130,10 +95,13 @@ function bestPlace(request) {
 function placeNote(place) {
     if (!place) return '';
     if (place.kind === 'confirmed') {
+        if (place.source === 'search') return `Adresse vérifiée sur OpenStreetMap${place.label ? ` : ${place.label}` : ''}`;
         const acc = place.source === 'gps' && place.accuracy ? ` ± ${place.accuracy} m` : '';
         return `Lieu confirmé par le client sur la carte (${SOURCE_LABEL[place.source] || place.source}${acc})`;
     }
-    return place.kind === 'link' ? 'Lien Google Maps envoyé par le client' : 'D’après l’adresse tapée — à confirmer avec le client';
+    return place.kind === 'link'
+        ? 'Lien Google Maps envoyé par le client'
+        : 'Adresse non vérifiée (introuvable sur la carte, confirmée par le client) — à confirmer au téléphone';
 }
 
 const target = (place) => (place.point ? `${place.point.lat},${place.point.lng}` : place.query);
@@ -143,5 +111,5 @@ const mapsUrl = (place) => `https://www.google.com/maps/search/?api=1&query=${en
 const directionsUrl = (place) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target(place))}`;
 
 module.exports = {
-    isMapsUrl, isShortMapsUrl, isLocationText, parsePoint, pointFromLink, inTunisia, PLACE_SOURCES, bestPlace, placeNote, mapsUrl, directionsUrl,
+    isMapsUrl, isLocationText, parsePoint, inTunisia, PLACE_SOURCES, bestPlace, placeNote, mapsUrl, directionsUrl,
 };

@@ -36,6 +36,7 @@ const placeSchema = new mongoose.Schema(
         lng: { type: Number, required: true },
         source: { type: String, enum: ['gps', 'link', 'search', 'pin'], required: true }, // how the customer found it
         accuracy: { type: Number, default: null }, // metres (GPS only)
+        label: { type: String, default: '' }, // the address as found on OpenStreetMap
     },
     { _id: false }
 );
@@ -62,7 +63,7 @@ const requestSchema = new mongoose.Schema(
         email: { type: String, required: true, lowercase: true },
         city: { type: String, default: '' },
         address: { type: String, default: '' },
-        // Exact place of the machine, confirmed by the customer on a map (required on the website form)
+        // Point of the address when the form found it on OpenStreetMap (null: address confirmed by the customer only)
         place: { type: placeSchema, default: null },
         mapsLink: { type: String, default: '' }, // Google Maps link (or "lat, lng") given by the customer, if any
         preferredContact: { type: String, enum: C.CONTACT_PREFERENCES, default: 'phone' },

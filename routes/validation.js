@@ -1,6 +1,6 @@
 const { z } = require('zod');
 const C = require('../models/constants');
-const { isLocationText, inTunisia, PLACE_SOURCES } = require('../services/geo');
+const { isLocationText, inTunisia } = require('../services/geo');
 
 const text = (max) => z.string().trim().max(max).optional().default('');
 /** A number sent by a form (FormData sends text): '' or missing means none. */
@@ -40,29 +40,29 @@ const requestFields = {
 };
 
 /**
- * Website form: the place of the job is required and checked. The customer types the city and address, then
- * confirms the exact point on a map (found by GPS, Google Maps link, address search or placed by hand).
+ * Website form: the governorate is chosen from the list of 24 and the address is required. The form checks the
+ * address against OpenStreetMap: when the customer picks a suggestion, its point is sent (lat, lng, addressLabel);
+ * otherwise the customer must confirm the address is correct (addressConfirmed).
  */
 const createRequestSchema = z
     .object({
         ...requestFields,
-        city: z.string().trim().min(2, 'City is required').max(80),
+        city: z.enum(C.GOVERNORATES, { error: 'Choose a governorate' }),
         address: z.string().trim().min(5, 'Address is required').max(200),
-        lat: z.coerce.number({ error: 'Place the pin on the map' }).min(-90).max(90),
-        lng: z.coerce.number({ error: 'Place the pin on the map' }).min(-180).max(180),
-        placeSource: z.enum(PLACE_SOURCES, { error: 'Place the pin on the map' }),
-        accuracy: optionalNumber(0, 1e6),
+        lat: optionalNumber(-90, 90),
+        lng: optionalNumber(-180, 180),
+        addressLabel: text(300),
+        addressConfirmed: z.preprocess((v) => v === true || v === 'true', z.boolean()),
     })
-    .refine((d) => inTunisia(d.lat, d.lng), { message: 'The place must be in Tunisia', path: ['lat'] })
-    // lat / lng / source / accuracy are stored together as "place"
-    .transform(({ lat, lng, placeSource, accuracy, ...rest }) => ({
+    .refine((d) => (d.lat === undefined) === (d.lng === undefined), { message: 'Latitude and longitude go together', path: ['lat'] })
+    .refine((d) => d.lat === undefined || inTunisia(d.lat, d.lng), { message: 'The address must be in Tunisia', path: ['lat'] })
+    .refine((d) => d.lat !== undefined || d.addressConfirmed, { message: 'Choose the address in the list or confirm it', path: ['address'] })
+    // A checked address is stored as "place" (its point is used for the map and the route)
+    .transform(({ lat, lng, addressLabel, addressConfirmed, ...rest }) => ({
         ...rest,
-        place: {
-            lat: Math.round(lat * 1e6) / 1e6,
-            lng: Math.round(lng * 1e6) / 1e6,
-            source: placeSource,
-            accuracy: placeSource === 'gps' && accuracy !== undefined ? Math.round(accuracy) : null,
-        },
+        place: lat === undefined
+            ? null
+            : { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, source: 'search', accuracy: null, label: addressLabel },
     }));
 
 /** The old site's form (POST /submitForm/ajout) has no map: the place stays optional there. */

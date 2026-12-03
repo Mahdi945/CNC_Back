@@ -16,4 +16,9 @@ module.exports = {
     URGENCIES: ['normal', 'urgent', 'stopped'],
     CONTACT_PREFERENCES: ['phone', 'whatsapp', 'email'],
     STATUSES: ['new', 'scheduled', 'in_progress', 'waiting_parts', 'done', 'cancelled'],
+    // The 24 governorates of Tunisia (the form's "Gouvernorat" list; stored in "city")
+    GOVERNORATES: [
+        'Ariana', 'Béja', 'Ben Arous', 'Bizerte', 'Gabès', 'Gafsa', 'Jendouba', 'Kairouan', 'Kasserine', 'Kébili', 'Le Kef', 'Mahdia',
+        'La Manouba', 'Médenine', 'Monastir', 'Nabeul', 'Sfax', 'Sidi Bouzid', 'Siliana', 'Sousse', 'Tataouine', 'Tozeur', 'Tunis', 'Zaghouan',
+    ],
 };
