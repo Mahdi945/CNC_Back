@@ -1,10 +1,30 @@
 const nodemailer = require('nodemailer');
 const { mail, siteUrl } = require('../config/env');
+const logo = require('./email-logo');
 
 const enabled = Boolean(mail.user && mail.password);
 const transporter = enabled
     ? nodemailer.createTransport({ service: 'gmail', auth: { user: mail.user, pass: mail.password } })
     : null;
+
+// Same contact details and colours as the website
+const SITE = {
+    phone: '+21698209018',
+    phoneDisplay: '+216 98 209 018',
+    whatsapp: '21699209018',
+    whatsappDisplay: '+216 99 209 018',
+    email: 'mongi.bey@gmail.com',
+    linkedin: 'https://www.linkedin.com/in/cnc-tunisie-b411b5b9/',
+    facebook: 'https://www.facebook.com/maintenance.tn/',
+};
+const C = {
+    navy: '#0b1526', navy2: '#132036', page: '#eef1f6', card: '#ffffff', soft: '#f4f6fa', line: '#e3e8ef',
+    text: '#0b1526', text2: '#33445c', muted: '#5b6b80', accent: '#ff8a1f', accentDeep: '#f57c00', accentSoft: '#fff1e3',
+    electric: '#38bdf8', green: '#25d366', greenText: '#07210f', red: '#dc2626', redSoft: '#fdecec',
+};
+const FONT = "'Inter','Segoe UI',Roboto,Arial,sans-serif";
+const FONT_AR = "'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif";
+const DISPLAY = "'Space Grotesk','Segoe UI',Roboto,Arial,sans-serif";
 
 const esc = (value) =>
     String(value ?? '')
@@ -15,127 +35,456 @@ const esc = (value) =>
 
 const nl2br = (value) => esc(value).replace(/\r?\n/g, '<br>');
 
-// ---------- Labels (fr / ar / en) ----------
+// ---------- Texts (fr / ar / en), same wording as the website ----------
 const T = {
     fr: {
         dir: 'ltr',
-        brand: 'CNC Service — Mongi Bey',
         status: {
-            new: 'Reçue', scheduled: 'Intervention planifiée', in_progress: 'En cours',
+            new: 'Reçue', scheduled: 'Planifiée', in_progress: 'En cours',
             waiting_parts: 'En attente de pièces', done: 'Terminée', cancelled: 'Annulée',
         },
+        types: {
+            repair: 'Dépannage / réparation', maintenance: 'Maintenance préventive', installation: 'Installation / transfert',
+            programming: 'Programmation / paramètres', retrofit: 'Reconditionnement', training: 'Formation', other: 'Autre demande',
+        },
+        machines: {
+            cnc_lathe: 'Tour CNC', cnc_milling: 'Fraiseuse CNC', machining_center: 'Centre d’usinage', cnc_router: 'Routeur CNC',
+            laser_plasma: 'Laser / plasma', press: 'Presse industrielle', injection: 'Presse à injection',
+            production_line: 'Ligne de production', other: 'Autre machine',
+        },
+        urgency: { normal: 'Normale', urgent: 'Urgente', stopped: 'Production à l’arrêt' },
+        preferred: { phone: 'Appel', whatsapp: 'WhatsApp', email: 'E-mail' },
         confirmSubject: (code) => `Votre demande ${code} a bien été reçue`,
+        confirmEyebrow: 'Demande reçue',
         confirmTitle: 'Merci, votre demande est enregistrée',
         confirmBody: 'Nous avons bien reçu votre demande d’intervention. Mongi Bey l’étudie et vous recontacte rapidement.',
+        confirmPreheader: 'Conservez votre numéro de suivi pour suivre l’avancement en ligne.',
         codeLabel: 'Votre numéro de suivi',
+        codeHint: 'Avec ce numéro et votre e-mail ou téléphone, suivez votre demande à tout moment.',
         track: 'Suivre ma demande',
+        recapTitle: 'Votre demande',
+        recap: { type: 'Type', machine: 'Machine', brand: 'Marque / modèle', urgency: 'Urgence' },
+        nextTitle: 'Et maintenant ?',
+        next: [
+            ['Pré-diagnostic', 'Mongi Bey étudie les informations et vous rappelle pour préciser le problème.'],
+            ['Intervention', 'Une date est fixée avec vous ; vous la recevez par e-mail.'],
+            ['Suivi en ligne', 'Chaque étape est visible avec votre numéro de suivi.'],
+        ],
+        urgentNote: 'Machine à l’arrêt ? Appelez directement ou envoyez des photos sur WhatsApp : c’est plus rapide.',
+        updateEyebrow: 'Mise à jour de votre demande',
         statusSubject: (code, s) => `Demande ${code} : ${s}`,
         statusTitle: 'Le statut de votre demande a changé',
-        statusLabel: 'Nouveau statut',
-        currentStatusLabel: 'Statut actuel',
+        statusPreheader: (s) => `Nouveau statut : ${s}.`,
         dateSubject: (code, d) => `Demande ${code} : intervention prévue le ${d}`,
-        dateTitle: 'La date de votre intervention a été mise à jour',
+        dateTitle: 'Votre intervention est planifiée',
+        datePreheader: (d) => `Intervention prévue le ${d}.`,
         messageSubject: (code) => `Demande ${code} : nouveau message`,
         messageTitle: 'Nouveau message concernant votre demande',
-        scheduledLabel: 'Date prévue',
-        noteLabel: 'Message',
-        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie · Tél. +216 98 209 018 · WhatsApp +216 99 209 018',
+        statusLabel: 'Statut',
+        scheduledLabel: 'Date d’intervention',
+        noteFrom: 'Message de Mongi Bey',
+        cancelledText: 'Cette demande a été annulée. Pour toute question, contactez-nous.',
+        questions: 'Une question ? Répondez à cet e-mail ou contactez Mongi Bey directement.',
+        call: 'Appeler',
+        whatsapp: 'WhatsApp',
+        tagline: 'Réparation & maintenance de machines CNC et industrielles',
+        address: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie',
+        footerNote: 'Vous recevez cet e-mail suite à votre demande sur le site CNC Service.',
+        site: 'Site web',
     },
     en: {
         dir: 'ltr',
-        brand: 'CNC Service — Mongi Bey',
         status: {
-            new: 'Received', scheduled: 'Visit scheduled', in_progress: 'In progress',
+            new: 'Received', scheduled: 'Scheduled', in_progress: 'In progress',
             waiting_parts: 'Waiting for parts', done: 'Completed', cancelled: 'Cancelled',
         },
+        types: {
+            repair: 'Troubleshooting / repair', maintenance: 'Preventive maintenance', installation: 'Installation / relocation',
+            programming: 'Programming / parameters', retrofit: 'Refurbishment', training: 'Training', other: 'Other request',
+        },
+        machines: {
+            cnc_lathe: 'CNC lathe', cnc_milling: 'CNC milling machine', machining_center: 'Machining centre', cnc_router: 'CNC router',
+            laser_plasma: 'Laser / plasma', press: 'Industrial press', injection: 'Injection moulding machine',
+            production_line: 'Production line', other: 'Other machine',
+        },
+        urgency: { normal: 'Normal', urgent: 'Urgent', stopped: 'Production stopped' },
+        preferred: { phone: 'Call', whatsapp: 'WhatsApp', email: 'E-mail' },
         confirmSubject: (code) => `Your request ${code} has been received`,
+        confirmEyebrow: 'Request received',
         confirmTitle: 'Thank you, your request is registered',
         confirmBody: 'We have received your service request. Mongi Bey is reviewing it and will get back to you shortly.',
+        confirmPreheader: 'Keep your tracking number to follow the progress online.',
         codeLabel: 'Your tracking number',
+        codeHint: 'With this number and your e-mail or phone, you can follow your request at any time.',
         track: 'Track my request',
+        recapTitle: 'Your request',
+        recap: { type: 'Type', machine: 'Machine', brand: 'Brand / model', urgency: 'Urgency' },
+        nextTitle: 'What happens next?',
+        next: [
+            ['Pre-diagnosis', 'Mongi Bey reviews the information and calls you back to clarify the problem.'],
+            ['Visit', 'A date is agreed with you; you receive it by e-mail.'],
+            ['Online tracking', 'Every step is visible with your tracking number.'],
+        ],
+        urgentNote: 'Machine stopped? Call directly or send photos on WhatsApp: it is faster.',
+        updateEyebrow: 'Update on your request',
         statusSubject: (code, s) => `Request ${code}: ${s}`,
         statusTitle: 'Your request status has changed',
-        statusLabel: 'New status',
-        currentStatusLabel: 'Current status',
+        statusPreheader: (s) => `New status: ${s}.`,
         dateSubject: (code, d) => `Request ${code}: visit scheduled for ${d}`,
-        dateTitle: 'The date of your visit has been updated',
+        dateTitle: 'Your visit is scheduled',
+        datePreheader: (d) => `Visit scheduled for ${d}.`,
         messageSubject: (code) => `Request ${code}: new message`,
         messageTitle: 'New message about your request',
-        scheduledLabel: 'Scheduled for',
-        noteLabel: 'Message',
-        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia · Tel. +216 98 209 018 · WhatsApp +216 99 209 018',
+        statusLabel: 'Status',
+        scheduledLabel: 'Visit date',
+        noteFrom: 'Message from Mongi Bey',
+        cancelledText: 'This request has been cancelled. If you have any question, contact us.',
+        questions: 'A question? Reply to this e-mail or contact Mongi Bey directly.',
+        call: 'Call',
+        whatsapp: 'WhatsApp',
+        tagline: 'Repair & maintenance of CNC and industrial machines',
+        address: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia',
+        footerNote: 'You receive this e-mail following your request on the CNC Service website.',
+        site: 'Website',
     },
     ar: {
         dir: 'rtl',
-        brand: 'CNC Service — منجي باي',
         status: {
-            new: 'تم الاستلام', scheduled: 'تم تحديد موعد التدخل', in_progress: 'قيد الإنجاز',
+            new: 'تم الاستلام', scheduled: 'تم تحديد الموعد', in_progress: 'قيد الإنجاز',
             waiting_parts: 'في انتظار قطع الغيار', done: 'تم الإنجاز', cancelled: 'ملغاة',
         },
+        types: {
+            repair: 'تشخيص / إصلاح', maintenance: 'صيانة وقائية', installation: 'تركيب / نقل',
+            programming: 'برمجة / ضبط المعايير', retrofit: 'إعادة تأهيل', training: 'تكوين', other: 'طلب آخر',
+        },
+        machines: {
+            cnc_lathe: 'مخرطة CNC', cnc_milling: 'آلة تفريز CNC', machining_center: 'مركز تشغيل', cnc_router: 'آلة راوتر CNC',
+            laser_plasma: 'ليزر / بلازما', press: 'مكبس صناعي', injection: 'آلة حقن',
+            production_line: 'خط إنتاج', other: 'آلة أخرى',
+        },
+        urgency: { normal: 'عادي', urgent: 'مستعجل', stopped: 'الإنتاج متوقف' },
+        preferred: { phone: 'مكالمة', whatsapp: 'واتساب', email: 'بريد إلكتروني' },
         confirmSubject: (code) => `تم استلام طلبكم ${code}`,
+        confirmEyebrow: 'تم استلام الطلب',
         confirmTitle: 'شكرًا، تم تسجيل طلبكم',
         confirmBody: 'لقد استلمنا طلب التدخل الخاص بكم. سيقوم منجي باي بدراسته والاتصال بكم في أقرب وقت.',
+        confirmPreheader: 'احتفظوا برقم المتابعة لمتابعة تقدم طلبكم عبر الموقع.',
         codeLabel: 'رقم المتابعة',
+        codeHint: 'بهذا الرقم وبريدكم الإلكتروني أو هاتفكم، تابعوا طلبكم في أي وقت.',
         track: 'متابعة طلبي',
+        recapTitle: 'طلبكم',
+        recap: { type: 'النوع', machine: 'الآلة', brand: 'العلامة / الطراز', urgency: 'الاستعجال' },
+        nextTitle: 'ماذا بعد؟',
+        next: [
+            ['تشخيص أولي', 'يدرس منجي باي المعلومات ويتصل بكم لتوضيح المشكل.'],
+            ['التدخل', 'يتم تحديد موعد معكم وتصلكم تفاصيله بالبريد الإلكتروني.'],
+            ['المتابعة عبر الموقع', 'كل مرحلة ظاهرة برقم المتابعة.'],
+        ],
+        urgentNote: 'الآلة متوقفة؟ اتصلوا مباشرة أو أرسلوا صورًا على واتساب: هذا أسرع.',
+        updateEyebrow: 'تحديث بخصوص طلبكم',
         statusSubject: (code, s) => `الطلب ${code}: ${s}`,
         statusTitle: 'تم تحديث حالة طلبكم',
-        statusLabel: 'الحالة الجديدة',
-        currentStatusLabel: 'الحالة الحالية',
+        statusPreheader: (s) => `الحالة الجديدة: ${s}.`,
         dateSubject: (code, d) => `الطلب ${code}: موعد التدخل ${d}`,
-        dateTitle: 'تم تحديث موعد التدخل',
+        dateTitle: 'تم تحديد موعد التدخل',
+        datePreheader: (d) => `موعد التدخل: ${d}.`,
         messageSubject: (code) => `الطلب ${code}: رسالة جديدة`,
         messageTitle: 'رسالة جديدة بخصوص طلبكم',
-        scheduledLabel: 'الموعد المحدد',
-        noteLabel: 'رسالة',
-        footer: 'بئر الباي، حمام الأنف، بن عروس — تونس · الهاتف ⁦+216 98 209 018⁩ · واتساب ⁦+216 99 209 018⁩',
+        statusLabel: 'الحالة',
+        scheduledLabel: 'موعد التدخل',
+        noteFrom: 'رسالة من منجي باي',
+        cancelledText: 'تم إلغاء هذا الطلب. لأي سؤال، اتصلوا بنا.',
+        questions: 'سؤال؟ أجيبوا على هذا البريد أو اتصلوا بمنجي باي مباشرة.',
+        call: 'اتصال',
+        whatsapp: 'واتساب',
+        tagline: 'إصلاح وصيانة آلات CNC والآلات الصناعية',
+        address: 'بئر الباي، حمام الأنف، بن عروس — تونس',
+        footerNote: 'وصلكم هذا البريد إثر طلبكم على موقع CNC Service.',
+        site: 'الموقع',
     },
 };
 
 const t = (lang) => T[lang] || T.fr;
+const fmtDate = (lang, date, dateStyle) =>
+    new Date(date).toLocaleString(lang === 'ar' ? 'ar-TN' : `${lang}-TN`, { dateStyle, timeStyle: 'short', hourCycle: 'h23', timeZone: 'Africa/Tunis' });
+/** Numbers stay left-to-right inside Arabic text */
+const ltr = (value) => `<span dir="ltr" style="unicode-bidi:isolate">${esc(value)}</span>`;
 
-function layout(lang, inner) {
+// ---------- Building blocks (tables and inline styles: what e-mail clients understand) ----------
+
+function button(href, label, { bg = C.accent, color = C.navy, border = bg } = {}) {
+    return `<a href="${esc(href)}" target="_blank" style="display:inline-block;background:${bg};color:${color};border:1px solid ${border};text-decoration:none;font-weight:700;font-size:15px;line-height:20px;padding:13px 22px;border-radius:12px;margin:4px 6px 4px 0">${label}</a>`;
+}
+
+function eyebrow(text, rtl = false, color = C.accentDeep) {
+    const gap = rtl ? '0 0 2px 8px' : '0 8px 2px 0';
+    return `<p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:${rtl ? 0 : 2}px;text-transform:uppercase;color:${color}">
+<span style="display:inline-block;width:22px;height:2px;background:${color};vertical-align:middle;margin:${gap}"></span>${esc(text)}</p>`;
+}
+
+function title(text, font) {
+    return `<h1 style="margin:0 0 12px;font-family:${font};font-size:26px;line-height:1.25;font-weight:700;color:${C.text}">${esc(text)}</h1>`;
+}
+
+/** Grey box with label / value rows */
+function infoTable(rows, align) {
+    const body = rows
+        .filter(([, value]) => value)
+        .map(([label, value]) => `<tr>
+<td style="padding:9px 14px;color:${C.muted};font-size:13px;white-space:nowrap;vertical-align:top;border-bottom:1px solid ${C.line}">${esc(label)}</td>
+<td style="padding:9px 14px;color:${C.text};font-size:14px;font-weight:600;text-align:${align};border-bottom:1px solid ${C.line}">${value}</td></tr>`)
+        .join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.soft};border:1px solid ${C.line};border-radius:14px;overflow:hidden">${body}</table>`;
+}
+
+/** Progress tracker like on the website: Reçue → Planifiée → En cours → Terminée */
+function tracker(lang, status) {
     const L = t(lang);
-    return `<!doctype html><html lang="${lang}" dir="${L.dir}"><body style="margin:0;background:#eef2f6;font-family:Segoe UI,Arial,sans-serif;color:#0f1c2e">
-<table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
-<table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">
-<tr><td style="background:#0b1526;color:#ffffff;padding:20px 28px;font-size:18px;font-weight:700">
-<span style="color:#ff8a1f">&#9679;</span> ${esc(L.brand)}</td></tr>
-<tr><td style="padding:28px;text-align:${L.dir === 'rtl' ? 'right' : 'left'};font-size:15px;line-height:1.6">${inner}</td></tr>
-<tr><td style="padding:16px 28px;background:#f5f7fa;color:#5b6b80;font-size:12px;text-align:center">${esc(L.footer)}</td></tr>
+    const flow = ['new', 'scheduled', 'in_progress', 'done'];
+    const current = status === 'waiting_parts' ? 2 : flow.indexOf(status);
+    const cells = flow
+        .map((s, i) => {
+            const done = i < current || (i === current && s === 'done');
+            const active = i === current && !done;
+            const dot = done
+                ? `background:${C.accent};color:${C.navy};border:2px solid ${C.accent}`
+                : active
+                  ? `background:${C.accentSoft};color:${C.accentDeep};border:2px solid ${C.accent}`
+                  : `background:${C.card};color:#9aa8ba;border:2px solid ${C.line}`;
+            const label = i === current && status === 'waiting_parts' ? L.status.waiting_parts : L.status[s];
+            return `<td width="25%" align="center" style="vertical-align:top;padding:0 4px">
+<div style="width:30px;height:30px;line-height:30px;border-radius:50%;margin:0 auto 8px;font-size:13px;font-weight:800;${dot}">${done ? '&#10003;' : i + 1}</div>
+<div style="font-size:12px;line-height:1.35;font-weight:${active || done ? 700 : 500};color:${active ? C.accentDeep : done ? C.text : C.muted}">${esc(label)}</div></td>`;
+        })
+        .join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 4px">
+<tr><td colspan="4" style="padding:0 12.5%"><div style="height:2px;background:${C.line};margin:15px 0 -17px"></div></td></tr>
+<tr>${cells}</tr></table>`;
+}
+
+/** Tracking number card with the "track" button */
+function codeCard(lang, code) {
+    const L = t(lang);
+    const url = `${siteUrl}/${lang}/suivi?code=${encodeURIComponent(code)}`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;background:${C.navy};border-radius:16px">
+<tr><td style="padding:22px 24px">
+<p style="margin:0 0 6px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8193ab">${esc(L.codeLabel)}</p>
+<p dir="ltr" style="margin:0 0 6px;font-family:Consolas,'Courier New',monospace;font-size:30px;font-weight:800;letter-spacing:3px;color:${C.accent}">${esc(code)}</p>
+<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#b4c2d6">${esc(L.codeHint)}</p>
+${button(url, esc(L.track))}
+</td></tr></table>`;
+}
+
+/** Call / WhatsApp buttons to reach Mongi Bey */
+function contactButtons(lang) {
+    const L = t(lang);
+    return `<p style="margin:26px 0 10px;color:${C.text2};font-size:14px">${esc(L.questions)}</p>
+${button(`tel:${SITE.phone}`, `&#128222; ${esc(L.call)}`, { bg: C.card, color: C.text, border: C.line })}
+${button(`https://wa.me/${SITE.whatsapp}`, `&#128172; ${esc(L.whatsapp)}`, { bg: C.green, color: C.greenText })}`;
+}
+
+/** Page around every e-mail: logo header, white card, dark footer with the contact details */
+function layout(lang, inner, { preheader = '', audience = 'customer' } = {}) {
+    const L = t(lang);
+    const rtl = L.dir === 'rtl';
+    const font = rtl ? FONT_AR : FONT;
+    const align = rtl ? 'right' : 'left';
+    const footerNote = audience === 'customer' ? `<p style="margin:14px 0 0;font-size:11px;color:#6b7d95">${esc(L.footerNote)}</p>` : '';
+    return `<!doctype html>
+<html lang="${lang}" dir="${L.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>CNC Service</title></head>
+<body style="margin:0;padding:0;background:${C.page};font-family:${font};color:${C.text};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+
+<tr><td style="height:4px;line-height:4px;font-size:0;background:${C.accent};background-image:linear-gradient(90deg,${C.accent},${C.electric});border-radius:16px 16px 0 0">&nbsp;</td></tr>
+<tr><td style="background:${C.navy};padding:22px 28px">
+  <table role="presentation" cellpadding="0" cellspacing="0" dir="ltr"><tr>
+    <td style="vertical-align:middle;padding-right:12px"><img src="cid:logo" width="44" height="44" alt="" style="display:block;border:0"></td>
+    <td style="vertical-align:middle;font-family:${DISPLAY}">
+      <div style="font-size:21px;line-height:1.1;font-weight:700;color:#ffffff">CNC <span style="color:${C.accent}">Service</span></div>
+      <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8193ab;margin-top:3px">Mongi Bey</div>
+    </td>
+  </tr></table>
+</td></tr>
+
+<tr><td style="background:${C.card};padding:34px 32px 30px;text-align:${align};font-size:15px;line-height:1.65;color:${C.text2}">
+${inner}
+</td></tr>
+
+<tr><td style="background:${C.navy};padding:24px 28px;border-radius:0 0 16px 16px;text-align:${align};font-size:13px;line-height:1.7;color:#b4c2d6">
+  <p style="margin:0 0 8px;font-family:${DISPLAY};font-size:14px;font-weight:700;color:#ffffff">${esc(L.tagline)}</p>
+  <p style="margin:0">&#128205; ${esc(L.address)}</p>
+  <p style="margin:0">&#128222; <a href="tel:${SITE.phone}" style="color:#e8eef7;text-decoration:none">${ltr(SITE.phoneDisplay)}</a>
+   &nbsp;·&nbsp; &#128172; <a href="https://wa.me/${SITE.whatsapp}" style="color:#e8eef7;text-decoration:none">${ltr(SITE.whatsappDisplay)}</a></p>
+  <p style="margin:0">&#9993;&#65039; <a href="mailto:${SITE.email}" style="color:#e8eef7;text-decoration:none">${SITE.email}</a></p>
+  <p style="margin:12px 0 0">
+    <a href="${siteUrl}/${lang}" style="color:${C.accent};text-decoration:none;font-weight:600">${esc(L.site)}</a> &nbsp;·&nbsp;
+    <a href="${SITE.linkedin}" style="color:${C.accent};text-decoration:none;font-weight:600">LinkedIn</a> &nbsp;·&nbsp;
+    <a href="${SITE.facebook}" style="color:${C.accent};text-decoration:none;font-weight:600">Facebook</a>
+  </p>
+  ${footerNote}
+</td></tr>
+
 </table></td></tr></table></body></html>`;
 }
 
-function codeBlock(lang, code) {
+// ---------- The three e-mails (built without sending, so they can be previewed) ----------
+
+/** Customer: confirmation right after the request, in their language. */
+function buildConfirm(request) {
+    const lang = request.language;
     const L = t(lang);
-    const url = `${siteUrl}/${lang}/suivi?code=${encodeURIComponent(code)}`;
-    return `<p style="margin:20px 0 6px;color:#5b6b80;font-size:13px">${esc(L.codeLabel)}</p>
-<p style="margin:0 0 20px;font-size:26px;font-weight:800;letter-spacing:2px;color:#0b1526">${esc(code)}</p>
-<a href="${url}" style="display:inline-block;background:#ff8a1f;color:#0b1526;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px">${esc(L.track)}</a>`;
+    const align = L.dir === 'rtl' ? 'left' : 'right';
+    const font = L.dir === 'rtl' ? FONT_AR : DISPLAY;
+    const brandModel = [request.machineBrand, request.machineModel].filter(Boolean).join(' · ');
+    const urgent = request.urgency && request.urgency !== 'normal';
+    const steps = L.next
+        .map(([head, text], i) => `<tr>
+<td width="34" style="vertical-align:top;padding:4px 0 12px"><div style="width:26px;height:26px;line-height:26px;border-radius:8px;text-align:center;background:${C.accentSoft};color:${C.accentDeep};font-weight:800;font-size:13px">${i + 1}</div></td>
+<td style="vertical-align:top;padding:4px 10px 12px;font-size:14px;line-height:1.5"><strong style="color:${C.text}">${esc(head)}</strong><br><span style="color:${C.muted}">${esc(text)}</span></td></tr>`)
+        .join('');
+    const inner = `${eyebrow(L.confirmEyebrow, L.dir === 'rtl')}
+${title(L.confirmTitle, font)}
+<p style="margin:0">${esc(L.confirmBody)}</p>
+${codeCard(lang, request.trackingCode)}
+${tracker(lang, 'new')}
+${urgent ? `<p style="margin:22px 0 0;padding:12px 14px;border-radius:12px;background:${C.redSoft};color:#991b1b;font-size:14px;font-weight:600">&#9888;&#65039; ${esc(L.urgentNote)}</p>` : ''}
+<h2 style="margin:28px 0 12px;font-family:${font};font-size:18px;color:${C.text}">${esc(L.recapTitle)}</h2>
+${infoTable([
+        [L.recap.type, esc(L.types[request.type] || request.type)],
+        [L.recap.machine, esc(L.machines[request.machineCategory] || request.machineCategory)],
+        [L.recap.brand, esc(brandModel)],
+        [L.recap.urgency, esc(L.urgency[request.urgency] || request.urgency)],
+    ], align)}
+<h2 style="margin:28px 0 8px;font-family:${font};font-size:18px;color:${C.text}">${esc(L.nextTitle)}</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${steps}</table>
+${contactButtons(lang)}`;
+    return {
+        to: request.email,
+        replyTo: SITE.email,
+        subject: L.confirmSubject(request.trackingCode),
+        html: layout(lang, inner, { preheader: L.confirmPreheader }),
+    };
 }
 
-const LABELS_ADMIN = {
-    type: 'Type de demande',
-    machineCategory: 'Machine',
-    machineBrand: 'Marque',
-    machineModel: 'Modèle / référence',
-    controller: 'Commande numérique',
-    errorCode: 'Code alarme',
-    urgency: 'Urgence',
-    company: 'Société',
-    contactName: 'Contact',
-    phone: 'Téléphone',
-    email: 'E-mail',
-    city: 'Ville',
-    address: 'Adresse',
-    preferredContact: 'Contact préféré',
-    language: 'Langue',
-};
+/**
+ * Customer: a change on their request (new status, new visit date, or a message).
+ * @param {{ note?: string, statusChanged?: boolean, dateChanged?: boolean }} change
+ */
+function buildStatusChange(request, { note = '', statusChanged = false, dateChanged = false } = {}) {
+    const lang = request.language;
+    const L = t(lang);
+    const rtl = L.dir === 'rtl';
+    const font = rtl ? FONT_AR : DISPLAY;
+    const statusText = L.status[request.status] || request.status;
+    const showDate = request.scheduledAt && (request.status === 'scheduled' || dateChanged);
+    const dateShort = request.scheduledAt ? fmtDate(lang, request.scheduledAt, 'medium') : '';
+    const heading = statusChanged ? L.statusTitle : dateChanged ? L.dateTitle : L.messageTitle;
+    const subject = statusChanged
+        ? L.statusSubject(request.trackingCode, statusText)
+        : dateChanged && request.scheduledAt
+          ? L.dateSubject(request.trackingCode, dateShort)
+          : L.messageSubject(request.trackingCode);
+    const cancelled = request.status === 'cancelled';
+    const badge = `<span style="display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px;${
+        cancelled ? `background:${C.redSoft};color:#991b1b` : `background:${C.accentSoft};color:${C.accentDeep}`
+    }">${esc(statusText)}</span>`;
+    const quoteBorder = rtl ? 'border-right' : 'border-left';
+    const inner = `${eyebrow(L.updateEyebrow, rtl)}
+${title(heading, font)}
+<p style="margin:0 0 18px;color:${C.muted};font-size:14px">${esc(L.statusLabel)} &nbsp;${badge} &nbsp;<span dir="ltr" style="font-family:Consolas,'Courier New',monospace;color:${C.text}">${esc(request.trackingCode)}</span></p>
+${cancelled ? `<p style="margin:0">${esc(L.cancelledText)}</p>` : tracker(lang, request.status)}
+${showDate ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:${C.accentSoft};border:1px solid #ffd8b0;border-radius:14px">
+<tr><td width="56" align="center" style="padding:16px 0 16px 16px;font-size:26px">&#128197;</td>
+<td style="padding:16px 18px"><div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.accentDeep};font-weight:700">${esc(L.scheduledLabel)}</div>
+<div style="font-family:${font};font-size:19px;font-weight:700;color:${C.text};margin-top:2px">${esc(fmtDate(lang, request.scheduledAt, 'full'))}</div></td></tr></table>` : ''}
+${note ? `<div style="margin:22px 0 0;padding:14px 18px;background:${C.soft};${quoteBorder}:4px solid ${C.accent};border-radius:10px">
+<div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.muted};font-weight:700;margin-bottom:6px">${esc(L.noteFrom)}</div>
+<div style="color:${C.text};font-size:15px">${nl2br(note)}</div></div>` : ''}
+<p style="margin:26px 0 0">${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}`, esc(L.track))}</p>
+${contactButtons(lang)}`;
+    const preheader = showDate && dateChanged ? L.datePreheader(dateShort) : L.statusPreheader(statusText);
+    return { to: request.email, replyTo: SITE.email, subject, html: layout(lang, inner, { preheader }) };
+}
+
+/** Workshop (Mongi Bey): a new request, with quick actions to call back and the photos attached. */
+function buildAdmin(request, attachments = []) {
+    const F = T.fr;
+    const urgency = request.urgency || 'normal';
+    const banner = {
+        stopped: { bg: C.red, color: '#ffffff', text: '&#128721; PRODUCTION À L’ARRÊT — à traiter en priorité' },
+        urgent: { bg: C.accent, color: C.navy, text: '&#9888;&#65039; DEMANDE URGENTE — fonctionnement dégradé' },
+    }[urgency];
+    const digits = String(request.phone || '').replace(/\D/g, '');
+    const waNumber = digits.length === 8 ? `216${digits}` : digits.replace(/^00/, '');
+    const brandModel = [request.machineBrand, request.machineModel].filter(Boolean).join(' · ');
+    const photoCount = attachments.length;
+    const preferred = F.preferred[request.preferredContact] || request.preferredContact;
+    const inner = `${banner ? `<div style="margin:0 0 22px;padding:12px 16px;border-radius:12px;background:${banner.bg};color:${banner.color};font-weight:800;font-size:14px;letter-spacing:.3px">${banner.text}</div>` : ''}
+${eyebrow('Nouvelle demande')}
+${title(`${request.company}`, DISPLAY)}
+<p style="margin:0 0 18px;color:${C.muted};font-size:14px">${esc(F.types[request.type] || request.type)} · ${esc(F.machines[request.machineCategory] || request.machineCategory)}
+ &nbsp;<span style="font-family:Consolas,'Courier New',monospace;color:${C.text};font-weight:700">${esc(request.trackingCode)}</span></p>
+
+<p style="margin:0 0 6px">
+${button(`tel:${request.phone}`, '&#128222; Rappeler')}
+${waNumber ? button(`https://wa.me/${waNumber}`, '&#128172; WhatsApp', { bg: C.green, color: C.greenText }) : ''}
+${button(`mailto:${request.email}?subject=${encodeURIComponent(`Votre demande ${request.trackingCode}`)}`, '&#9993;&#65039; Répondre', { bg: C.card, color: C.text, border: C.line })}
+</p>
+<p style="margin:0 0 20px;font-size:13px;color:${C.muted}">Contact préféré du client : <strong style="color:${C.text}">${esc(preferred)}</strong></p>
+
+<h2 style="margin:6px 0 10px;font-family:${DISPLAY};font-size:17px;color:${C.text}">Client</h2>
+${infoTable([
+        ['Société', esc(request.company)],
+        ['Contact', esc(request.contactName)],
+        ['Téléphone', `<a href="tel:${esc(request.phone)}" style="color:${C.text};text-decoration:none">${esc(request.phone)}</a>`],
+        ['E-mail', `<a href="mailto:${esc(request.email)}" style="color:${C.text};text-decoration:none">${esc(request.email)}</a>`],
+        ['Ville', esc(request.city)],
+        ['Adresse', esc(request.address)],
+        ['Langue', { fr: 'Français', ar: 'Arabe', en: 'Anglais' }[request.language] || esc(request.language)],
+    ], 'left')}
+
+<h2 style="margin:24px 0 10px;font-family:${DISPLAY};font-size:17px;color:${C.text}">Machine</h2>
+${infoTable([
+        ['Type de demande', esc(F.types[request.type] || request.type)],
+        ['Machine', esc(F.machines[request.machineCategory] || request.machineCategory)],
+        ['Marque / modèle', esc(brandModel)],
+        ['Commande numérique', esc(request.controller)],
+        ['Code alarme', request.errorCode ? `<span style="font-family:Consolas,'Courier New',monospace;color:${C.red}">${esc(request.errorCode)}</span>` : ''],
+        ['Urgence', esc(F.urgency[urgency] || urgency)],
+    ], 'left')}
+
+${request.description ? `<h2 style="margin:24px 0 10px;font-family:${DISPLAY};font-size:17px;color:${C.text}">Description</h2>
+<div style="padding:14px 18px;background:${C.soft};border-left:4px solid ${C.accent};border-radius:10px;color:${C.text};font-size:15px">${nl2br(request.description)}</div>` : ''}
+${photoCount ? `<p style="margin:16px 0 0;font-size:14px;color:${C.text2}">&#128247; <strong>${photoCount} photo${photoCount > 1 ? 's' : ''}</strong> en pièce jointe.</p>` : ''}
+
+<p style="margin:28px 0 0">${button(`${siteUrl}/admin/demandes/${request._id}`, 'Ouvrir dans le tableau de bord', { bg: C.navy, color: '#ffffff' })}</p>`;
+    return {
+        to: mail.to,
+        replyTo: request.email,
+        subject: `${urgency === 'stopped' ? '[ARRÊT] ' : urgency === 'urgent' ? '[URGENT] ' : ''}Nouvelle demande ${request.trackingCode} — ${request.company}`,
+        html: layout('fr', inner, {
+            audience: 'admin',
+            preheader: `${F.machines[request.machineCategory] || ''} · ${request.contactName || request.company} · ${request.phone}`,
+        }),
+        attachments,
+    };
+}
+
+// ---------- Sending ----------
 
 /** Sends an e-mail. Never throws: resolves to { status: 'sent' | 'disabled' | 'failed' | 'skipped' }. */
-async function send(options) {
+async function send(message) {
     if (!enabled) return { status: 'disabled' };
     try {
-        const info = await transporter.sendMail({ from: `"CNC Service" <${mail.user}>`, ...options });
+        const info = await transporter.sendMail({
+            from: `"CNC Service — Mongi Bey" <${mail.user}>`,
+            ...message,
+            // The logo travels inside the e-mail (shown even when images from websites are blocked)
+            attachments: [...(message.attachments || []), { filename: 'cnc-service.png', content: logo, cid: 'logo' }],
+        });
         console.log('E-mail sent:', info.response);
         return { status: 'sent' };
     } catch (error) {
@@ -144,59 +493,20 @@ async function send(options) {
     }
 }
 
-const fmtDate = (lang, date, dateStyle) =>
-    new Date(date).toLocaleString(lang === 'ar' ? 'ar-TN' : `${lang}-TN`, { dateStyle, timeStyle: 'short', timeZone: 'Africa/Tunis' });
-
 /** Notifies the workshop of a new request (with the photos attached). */
 function notifyAdmin(request, attachments = []) {
     if (!mail.to) return Promise.resolve({ status: 'skipped' });
-    const urgent = request.urgency !== 'normal';
-    const rows = Object.entries(LABELS_ADMIN)
-        .filter(([key]) => request[key])
-        .map(([key, label]) =>
-            `<tr><td style="padding:6px 10px;color:#5b6b80;white-space:nowrap">${label}</td><td style="padding:6px 10px;font-weight:600">${esc(request[key])}</td></tr>`)
-        .join('');
-    const inner = `<h2 style="margin:0 0 6px">${urgent ? '🔴 ' : ''}Nouvelle demande ${esc(request.trackingCode)}</h2>
-<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:14px 0;font-size:14px">${rows}</table>
-${request.description ? `<p style="margin:0 0 6px;color:#5b6b80">Description</p><p style="margin:0 0 16px">${nl2br(request.description)}</p>` : ''}
-<a href="${siteUrl}/admin/demandes/${request._id}" style="display:inline-block;background:#0b1526;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px">Ouvrir dans le tableau de bord</a>`;
-    return send({
-        to: mail.to,
-        replyTo: request.email,
-        subject: `${urgent ? '[URGENT] ' : ''}Nouvelle demande ${request.trackingCode} — ${request.company}`,
-        html: layout('fr', inner),
-        attachments,
-    });
+    return send(buildAdmin(request, attachments));
 }
 
 /** Confirmation sent to the customer, in their language. */
 function confirmCustomer(request) {
-    const L = t(request.language);
-    const inner = `<h2 style="margin:0 0 10px">${esc(L.confirmTitle)}</h2><p style="margin:0">${esc(L.confirmBody)}</p>${codeBlock(request.language, request.trackingCode)}`;
-    return send({ to: request.email, subject: L.confirmSubject(request.trackingCode), html: layout(request.language, inner) });
+    return send(buildConfirm(request));
 }
 
-/**
- * Tells the customer about a change on their request: a new status, a new visit date, or a message.
- * @param {{ note?: string, statusChanged?: boolean, dateChanged?: boolean }} change
- */
-function notifyStatusChange(request, { note = '', statusChanged = false, dateChanged = false } = {}) {
-    const lang = request.language;
-    const L = t(lang);
-    const statusText = L.status[request.status] || request.status;
-    const showDate = request.scheduledAt && (request.status === 'scheduled' || dateChanged);
-    const title = statusChanged ? L.statusTitle : dateChanged ? L.dateTitle : L.messageTitle;
-    const subject = statusChanged
-        ? L.statusSubject(request.trackingCode, statusText)
-        : dateChanged && request.scheduledAt
-          ? L.dateSubject(request.trackingCode, fmtDate(lang, request.scheduledAt, 'medium'))
-          : L.messageSubject(request.trackingCode);
-    const inner = `<h2 style="margin:0 0 10px">${esc(title)}</h2>
-<p style="margin:0"><span style="color:#5b6b80">${esc(statusChanged ? L.statusLabel : L.currentStatusLabel)} :</span> <strong style="color:#ff8a1f">${esc(statusText)}</strong></p>
-${showDate ? `<p style="margin:12px 0 0"><span style="color:#5b6b80">${esc(L.scheduledLabel)} :</span> <strong>${esc(fmtDate(lang, request.scheduledAt, 'full'))}</strong></p>` : ''}
-${note ? `<p style="margin:16px 0 4px;color:#5b6b80">${esc(L.noteLabel)}</p><p style="margin:0">${nl2br(note)}</p>` : ''}
-${codeBlock(lang, request.trackingCode)}`;
-    return send({ to: request.email, subject, html: layout(lang, inner) });
+/** Tells the customer about a change on their request. */
+function notifyStatusChange(request, change = {}) {
+    return send(buildStatusChange(request, change));
 }
 
-module.exports = { enabled, notifyAdmin, confirmCustomer, notifyStatusChange };
+module.exports = { enabled, notifyAdmin, confirmCustomer, notifyStatusChange, buildAdmin, buildConfirm, buildStatusChange };
