@@ -1,8 +1,10 @@
 // Legacy endpoint used by the old version of the website (POST /submitForm/ajout).
 // It maps the old form fields onto the new Request model so old deployments keep working.
+// It shares the rate limits of the new form, so it cannot be used to get around them.
 const express = require('express');
 const { createRequestSchema } = require('./validation');
 const { createRequest } = require('./requests');
+const { createLimiter, createDailyLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ const LEGACY_MACHINES = {
     "Machine d'équipement laser": 'laser_plasma',
 };
 
-router.post('/ajout', async (req, res, next) => {
+router.post('/ajout', createLimiter, createDailyLimiter, async (req, res, next) => {
     const b = req.body || {};
     const parsed = createRequestSchema.safeParse({
         machineCategory: LEGACY_MACHINES[b.typeMachine] || 'other',

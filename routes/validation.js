@@ -28,8 +28,8 @@ const createRequestSchema = z.object({
     preferredContact: z.enum(C.CONTACT_PREFERENCES).optional().default('phone'),
     language: z.enum(C.LANGUAGES).optional().default('fr'),
 
-    // Honeypot: real visitors never fill this hidden field
-    website: z.string().max(0).optional(),
+    // Honeypot: real visitors never fill this hidden field (filled ones are dropped earlier by dropBots)
+    website: z.string().optional(),
 });
 
 const updateRequestSchema = z.object({

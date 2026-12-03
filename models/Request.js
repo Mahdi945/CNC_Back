@@ -32,7 +32,7 @@ const photoSchema = new mongoose.Schema(
 
 const requestSchema = new mongoose.Schema(
     {
-        trackingCode: { type: String, unique: true, index: true },
+        trackingCode: { type: String, unique: true },
 
         // What
         type: { type: String, enum: C.REQUEST_TYPES, default: 'repair' },

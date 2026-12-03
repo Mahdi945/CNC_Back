@@ -26,7 +26,7 @@ npm run dev                                        # http://localhost:3000, rest
 | `GMAIL_USER` | Gmail account that **sends** the e-mails |
 | `GMAIL_APP_PASSWORD` | App password of that account (leave empty to send no e-mails) |
 | `MAIL_TO` | Address that **receives** new-request alerts (defaults to `GMAIL_USER`) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET` | Admin login, written by `npm run setup-admin` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET` | Admin login, written by `npm run setup-admin` (changing the e-mail or password logs out every open session) |
 
 Never commit `.env`: it is git-ignored. On Vercel, set the same variables in Project → Settings → Environment Variables (with a MongoDB Atlas URI).
 
@@ -34,15 +34,15 @@ Never commit `.env`: it is git-ignored. On Vercel, set the same variables in Pro
 
 Public:
 
-- `POST /api/requests` (multipart): create a request, up to 5 photos of 8 MB. Returns the tracking code (`CNC-XXXXXX`). Rate-limited.
-- `GET /api/requests/track?code=&contact=`: status of a request; `contact` is the e-mail or phone used.
+- `POST /api/requests` (multipart): create a request, up to 5 photos, 4 MB in total (Vercel refuses bodies over 4.5 MB; the website shrinks photos before sending). Returns the tracking code (`CNC-XXXXXX`). Rate-limited per IP; the limits are counted in MongoDB (`ratelimits` collection) so they hold on serverless hosts. At most 3 confirmation e-mails per address and day.
+- `POST /api/requests/track` `{ code, contact }`: status of a request; `contact` is the e-mail or phone used (POST so it never appears in URLs or logs).
 - `GET /api/health`
-- `POST /submitForm/ajout`: old form endpoint, kept for compatibility.
+- `POST /submitForm/ajout`: old form endpoint, kept for compatibility (same rate limits as the new form).
 
 Admin (Bearer token from `POST /api/auth/login`):
 
 - `GET /api/admin/requests`: list with filters `status` (`open` = not finished), `urgency`, `machine`, `q`, `page`
 - `GET /api/admin/requests/export.csv`: same filters, for Excel
-- `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visit date, notes and can e-mail the customer
+- `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visit date, notes and can e-mail the customer (on a new status, a new visit date or a message); its answer says in `notification` whether the e-mail was `sent`, `failed`, `disabled` or not needed (`none`)
 - `GET /api/admin/photos/:fileId`
 - `GET /api/admin/stats`: totals, by status and machine, last 30 days, average resolution time

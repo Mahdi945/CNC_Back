@@ -11,6 +11,26 @@ router.use(requireAdmin);
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const DAY = 24 * 3600 * 1000;
+/** Calendar day in Tunisia, e.g. "2026-12-03" */
+const tunisDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' });
+/** Date and time in Tunisia in a form Excel reads as a date, e.g. "2026-12-03 14:05" */
+const tunisDateTime = (d) => d.toLocaleString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 16);
+
+const PHONE_CHARS = /^\+?[0-9 ().-]+$/;
+
+/**
+ * One CSV cell, safe to open in Excel:
+ * - phone numbers are written as ="..." so Excel keeps them as text (no 2.17E+10, no formula error on "+216 …");
+ * - any other text starting with = + - @ gets a leading ' so Excel never runs it as a formula (CSV injection).
+ */
+function csvCell(value, key) {
+    let s = value instanceof Date ? tunisDateTime(value) : String(value ?? '');
+    if (key === 'phone' && PHONE_CHARS.test(s)) s = `="${s}"`;
+    else if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 function buildFilter(query) {
     const filter = {};
     if (C.STATUSES.includes(query.status)) filter.status = query.status;
@@ -51,13 +71,10 @@ router.get('/requests', async (req, res, next) => {
 router.get('/requests/export.csv', async (req, res, next) => {
     try {
         const items = await Request.find(buildFilter(req.query)).sort({ createdAt: -1 }).lean();
-        const cols = ['trackingCode', 'createdAt', 'status', 'urgency', 'type', 'machineCategory', 'machineBrand', 'machineModel',
-            'controller', 'errorCode', 'company', 'contactName', 'phone', 'email', 'city', 'address', 'description'];
-        const cell = (v) => {
-            const s = v instanceof Date ? v.toISOString() : String(v ?? '');
-            return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-        };
-        const csv = [cols.join(';'), ...items.map((r) => cols.map((c) => cell(r[c])).join(';'))].join('\r\n');
+        const cols = ['trackingCode', 'createdAt', 'status', 'scheduledAt', 'urgency', 'type', 'machineCategory', 'machineBrand',
+            'machineModel', 'controller', 'errorCode', 'company', 'contactName', 'phone', 'email', 'preferredContact', 'city',
+            'address', 'description', 'adminNotes'];
+        const csv = [cols.join(';'), ...items.map((r) => cols.map((c) => csvCell(r[c], c)).join(';'))].join('\r\n');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="demandes-${new Date().toISOString().slice(0, 10)}.csv"`);
         res.send('﻿' + csv); // BOM so Excel reads accents correctly
@@ -84,17 +101,23 @@ router.patch('/requests/:id', validate(updateRequestSchema), async (req, res, ne
         if (!request) return res.status(404).json({ error: 'Request not found' });
         const { status, scheduledAt, note, adminNotes, notifyCustomer } = req.body;
 
+        const dateBefore = request.scheduledAt?.getTime() ?? null;
         if (scheduledAt !== undefined) request.scheduledAt = scheduledAt ? new Date(scheduledAt) : null;
+        const dateChanged = (request.scheduledAt?.getTime() ?? null) !== dateBefore;
         if (adminNotes !== undefined) request.adminNotes = adminNotes;
-        const statusChanged = status && status !== request.status;
-        if (statusChanged || note) {
-            if (status) request.status = status;
-            request.history.push({ status: request.status, note: note || '' });
-        }
+        const statusChanged = Boolean(status) && status !== request.status;
+        if (statusChanged) request.status = status;
+        if (statusChanged || note) request.history.push({ status: request.status, note: note || '' });
         await request.save();
 
-        if (notifyCustomer && (statusChanged || note)) await mailer.notifyStatusChange(request, note);
-        res.json(request.toObject());
+        // The customer hears about a new status, a new (or moved) visit date, or a message
+        const newsForCustomer = statusChanged || Boolean(note) || (dateChanged && Boolean(request.scheduledAt));
+        // 'none' (nothing to send), 'sent', 'disabled' (e-mail not set up on the server) or 'failed'
+        let notification = 'none';
+        if (notifyCustomer && newsForCustomer) {
+            notification = (await mailer.notifyStatusChange(request, { note, statusChanged, dateChanged })).status;
+        }
+        res.json({ ...request.toObject(), notification });
     } catch (error) {
         next(error);
     }
@@ -119,7 +142,9 @@ router.get('/photos/:fileId', async (req, res, next) => {
         if (!owner) return res.status(404).json({ error: 'Photo not found' });
         res.setHeader('Content-Type', owner.photos[0].contentType || 'application/octet-stream');
         res.setHeader('Cache-Control', 'private, max-age=86400');
-        openPhoto(req.params.fileId).on('error', next).pipe(res);
+        openPhoto(req.params.fileId)
+            .on('error', (error) => (res.headersSent ? res.destroy(error) : next(error)))
+            .pipe(res);
     } catch (error) {
         next(error);
     }
@@ -128,9 +153,8 @@ router.get('/photos/:fileId', async (req, res, next) => {
 // GET /api/admin/stats — numbers for the dashboard
 router.get('/stats', async (req, res, next) => {
     try {
-        const since = new Date();
-        since.setDate(since.getDate() - 29);
-        since.setHours(0, 0, 0, 0);
+        // Midnight in Tunisia 29 days ago (Tunisia is UTC+1 all year, no daylight saving time)
+        const since = new Date(new Date(`${tunisDay(new Date())}T00:00:00+01:00`).getTime() - 29 * DAY);
 
         const [byStatus, byMachine, byDay, urgentOpen, resolution] = await Promise.all([
             Request.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
@@ -157,9 +181,7 @@ router.get('/stats', async (req, res, next) => {
         const counts = Object.fromEntries(byDay.map((d) => [d._id, d.count]));
         const last30Days = [];
         for (let i = 0; i < 30; i++) {
-            const d = new Date(since);
-            d.setDate(since.getDate() + i);
-            const key = d.toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' });
+            const key = tunisDay(new Date(since.getTime() + i * DAY + 12 * 3600 * 1000)); // noon of day i
             last30Days.push({ date: key, count: counts[key] || 0 });
         }
 

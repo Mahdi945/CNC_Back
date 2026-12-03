@@ -32,6 +32,11 @@ const T = {
         statusSubject: (code, s) => `Demande ${code} : ${s}`,
         statusTitle: 'Le statut de votre demande a changé',
         statusLabel: 'Nouveau statut',
+        currentStatusLabel: 'Statut actuel',
+        dateSubject: (code, d) => `Demande ${code} : intervention prévue le ${d}`,
+        dateTitle: 'La date de votre intervention a été mise à jour',
+        messageSubject: (code) => `Demande ${code} : nouveau message`,
+        messageTitle: 'Nouveau message concernant votre demande',
         scheduledLabel: 'Date prévue',
         noteLabel: 'Message',
         footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie · Tél. +216 98 209 018 · WhatsApp +216 99 209 018',
@@ -51,6 +56,11 @@ const T = {
         statusSubject: (code, s) => `Request ${code}: ${s}`,
         statusTitle: 'Your request status has changed',
         statusLabel: 'New status',
+        currentStatusLabel: 'Current status',
+        dateSubject: (code, d) => `Request ${code}: visit scheduled for ${d}`,
+        dateTitle: 'The date of your visit has been updated',
+        messageSubject: (code) => `Request ${code}: new message`,
+        messageTitle: 'New message about your request',
         scheduledLabel: 'Scheduled for',
         noteLabel: 'Message',
         footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia · Tel. +216 98 209 018 · WhatsApp +216 99 209 018',
@@ -70,6 +80,11 @@ const T = {
         statusSubject: (code, s) => `الطلب ${code}: ${s}`,
         statusTitle: 'تم تحديث حالة طلبكم',
         statusLabel: 'الحالة الجديدة',
+        currentStatusLabel: 'الحالة الحالية',
+        dateSubject: (code, d) => `الطلب ${code}: موعد التدخل ${d}`,
+        dateTitle: 'تم تحديث موعد التدخل',
+        messageSubject: (code) => `الطلب ${code}: رسالة جديدة`,
+        messageTitle: 'رسالة جديدة بخصوص طلبكم',
         scheduledLabel: 'الموعد المحدد',
         noteLabel: 'رسالة',
         footer: 'بئر الباي، حمام الأنف، بن عروس — تونس · الهاتف ⁦+216 98 209 018⁩ · واتساب ⁦+216 99 209 018⁩',
@@ -116,21 +131,25 @@ const LABELS_ADMIN = {
     language: 'Langue',
 };
 
+/** Sends an e-mail. Never throws: resolves to { status: 'sent' | 'disabled' | 'failed' | 'skipped' }. */
 async function send(options) {
-    if (!enabled) return { skipped: true };
+    if (!enabled) return { status: 'disabled' };
     try {
         const info = await transporter.sendMail({ from: `"CNC Service" <${mail.user}>`, ...options });
         console.log('E-mail sent:', info.response);
-        return info;
+        return { status: 'sent' };
     } catch (error) {
         console.error('Error sending e-mail:', error.message);
-        return { error };
+        return { status: 'failed', error };
     }
 }
 
+const fmtDate = (lang, date, dateStyle) =>
+    new Date(date).toLocaleString(lang === 'ar' ? 'ar-TN' : `${lang}-TN`, { dateStyle, timeStyle: 'short', timeZone: 'Africa/Tunis' });
+
 /** Notifies the workshop of a new request (with the photos attached). */
 function notifyAdmin(request, attachments = []) {
-    if (!mail.to) return Promise.resolve({ skipped: true });
+    if (!mail.to) return Promise.resolve({ status: 'skipped' });
     const urgent = request.urgency !== 'normal';
     const rows = Object.entries(LABELS_ADMIN)
         .filter(([key]) => request[key])
@@ -157,22 +176,27 @@ function confirmCustomer(request) {
     return send({ to: request.email, subject: L.confirmSubject(request.trackingCode), html: layout(request.language, inner) });
 }
 
-/** Tells the customer that the status of their request changed. */
-function notifyStatusChange(request, note) {
-    const L = t(request.language);
+/**
+ * Tells the customer about a change on their request: a new status, a new visit date, or a message.
+ * @param {{ note?: string, statusChanged?: boolean, dateChanged?: boolean }} change
+ */
+function notifyStatusChange(request, { note = '', statusChanged = false, dateChanged = false } = {}) {
+    const lang = request.language;
+    const L = t(lang);
     const statusText = L.status[request.status] || request.status;
-    const when = request.scheduledAt
-        ? `<p style="margin:12px 0 0"><span style="color:#5b6b80">${esc(L.scheduledLabel)} :</span> <strong>${esc(
-              new Date(request.scheduledAt).toLocaleString(request.language === 'ar' ? 'ar-TN' : `${request.language}-TN`, {
-                  dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Tunis',
-              }))}</strong></p>`
-        : '';
-    const inner = `<h2 style="margin:0 0 10px">${esc(L.statusTitle)}</h2>
-<p style="margin:0"><span style="color:#5b6b80">${esc(L.statusLabel)} :</span> <strong style="color:#ff8a1f">${esc(statusText)}</strong></p>
-${request.status === 'scheduled' ? when : ''}
+    const showDate = request.scheduledAt && (request.status === 'scheduled' || dateChanged);
+    const title = statusChanged ? L.statusTitle : dateChanged ? L.dateTitle : L.messageTitle;
+    const subject = statusChanged
+        ? L.statusSubject(request.trackingCode, statusText)
+        : dateChanged && request.scheduledAt
+          ? L.dateSubject(request.trackingCode, fmtDate(lang, request.scheduledAt, 'medium'))
+          : L.messageSubject(request.trackingCode);
+    const inner = `<h2 style="margin:0 0 10px">${esc(title)}</h2>
+<p style="margin:0"><span style="color:#5b6b80">${esc(statusChanged ? L.statusLabel : L.currentStatusLabel)} :</span> <strong style="color:#ff8a1f">${esc(statusText)}</strong></p>
+${showDate ? `<p style="margin:12px 0 0"><span style="color:#5b6b80">${esc(L.scheduledLabel)} :</span> <strong>${esc(fmtDate(lang, request.scheduledAt, 'full'))}</strong></p>` : ''}
 ${note ? `<p style="margin:16px 0 4px;color:#5b6b80">${esc(L.noteLabel)}</p><p style="margin:0">${nl2br(note)}</p>` : ''}
-${codeBlock(request.language, request.trackingCode)}`;
-    return send({ to: request.email, subject: L.statusSubject(request.trackingCode, statusText), html: layout(request.language, inner) });
+${codeBlock(lang, request.trackingCode)}`;
+    return send({ to: request.email, subject, html: layout(lang, inner) });
 }
 
 module.exports = { enabled, notifyAdmin, confirmCustomer, notifyStatusChange };
