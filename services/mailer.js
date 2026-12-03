@@ -16,6 +16,7 @@ const SITE = {
     email: 'mongi.bey@gmail.com',
     linkedin: 'https://www.linkedin.com/in/cnc-tunisie-b411b5b9/',
     facebook: 'https://www.facebook.com/maintenance.tn/',
+    maps: 'https://www.google.com/maps/search/?api=1&query=Bir+El+Bey+Hammam+Lif+Ben+Arous+Tunisie',
 };
 const C = {
     navy: '#0b1526', navy2: '#132036', page: '#eef1f6', card: '#ffffff', soft: '#f4f6fa', line: '#e3e8ef',
@@ -91,6 +92,11 @@ const T = {
         address: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie',
         footerNote: 'Vous recevez cet e-mail suite à votre demande sur le site CNC Service.',
         site: 'Site web',
+        fContact: 'Contact',
+        fAddress: 'Adresse',
+        fPhone: 'Tél.',
+        fMail: 'E-mail',
+        rights: 'Tous droits réservés.',
     },
     en: {
         dir: 'ltr',
@@ -146,6 +152,11 @@ const T = {
         address: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia',
         footerNote: 'You receive this e-mail following your request on the CNC Service website.',
         site: 'Website',
+        fContact: 'Contact',
+        fAddress: 'Address',
+        fPhone: 'Phone',
+        fMail: 'E-mail',
+        rights: 'All rights reserved.',
     },
     ar: {
         dir: 'rtl',
@@ -201,6 +212,11 @@ const T = {
         address: 'بئر الباي، حمام الأنف، بن عروس — تونس',
         footerNote: 'وصلكم هذا البريد إثر طلبكم على موقع CNC Service.',
         site: 'الموقع',
+        fContact: 'اتصال',
+        fAddress: 'العنوان',
+        fPhone: 'الهاتف',
+        fMail: 'البريد',
+        rights: 'جميع الحقوق محفوظة.',
     },
 };
 
@@ -213,7 +229,7 @@ const ltr = (value) => `<span dir="ltr" style="unicode-bidi:isolate">${esc(value
 // ---------- Building blocks (tables and inline styles: what e-mail clients understand) ----------
 
 function button(href, label, { bg = C.accent, color = C.navy, border = bg } = {}) {
-    return `<a href="${esc(href)}" target="_blank" style="display:inline-block;background:${bg};color:${color};border:1px solid ${border};text-decoration:none;font-weight:700;font-size:15px;line-height:20px;padding:13px 22px;border-radius:12px;margin:4px 6px 4px 0">${label}</a>`;
+    return `<a class="btn" href="${esc(href)}" target="_blank" style="display:inline-block;text-align:center;background:${bg};color:${color};border:1px solid ${border};text-decoration:none;font-weight:700;font-size:15px;line-height:20px;padding:13px 22px;border-radius:12px;margin:4px 6px 4px 0">${label}</a>`;
 }
 
 function eyebrow(text, rtl = false, color = C.accentDeep) {
@@ -223,7 +239,7 @@ function eyebrow(text, rtl = false, color = C.accentDeep) {
 }
 
 function title(text, font) {
-    return `<h1 style="margin:0 0 12px;font-family:${font};font-size:26px;line-height:1.25;font-weight:700;color:${C.text}">${esc(text)}</h1>`;
+    return `<h1 class="h1" style="margin:0 0 12px;font-family:${font};font-size:26px;line-height:1.25;font-weight:700;color:${C.text}">${esc(text)}</h1>`;
 }
 
 /** Grey box with label / value rows */
@@ -231,10 +247,10 @@ function infoTable(rows, align) {
     const body = rows
         .filter(([, value]) => value)
         .map(([label, value]) => `<tr>
-<td style="padding:9px 14px;color:${C.muted};font-size:13px;white-space:nowrap;vertical-align:top;border-bottom:1px solid ${C.line}">${esc(label)}</td>
-<td style="padding:9px 14px;color:${C.text};font-size:14px;font-weight:600;text-align:${align};border-bottom:1px solid ${C.line}">${value}</td></tr>`)
+<td class="il" width="38%" style="padding:10px 14px;color:${C.muted};font-size:13px;vertical-align:top;border-bottom:1px solid ${C.line}">${esc(label)}</td>
+<td class="iv" style="padding:10px 14px;color:${C.text};font-size:14px;font-weight:600;text-align:${align};border-bottom:1px solid ${C.line};word-break:break-word">${value}</td></tr>`)
         .join('');
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.soft};border:1px solid ${C.line};border-radius:14px;overflow:hidden">${body}</table>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="info" style="border-collapse:separate;background:${C.soft};border:1px solid ${C.line};border-radius:14px;overflow:hidden">${body}</table>`;
 }
 
 /** Progress tracker like on the website: Reçue → Planifiée → En cours → Terminée */
@@ -267,9 +283,9 @@ function codeCard(lang, code) {
     const L = t(lang);
     const url = `${siteUrl}/${lang}/suivi?code=${encodeURIComponent(code)}`;
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;background:${C.navy};border-radius:16px">
-<tr><td style="padding:22px 24px">
+<tr><td class="cpad" style="padding:22px 24px">
 <p style="margin:0 0 6px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8193ab">${esc(L.codeLabel)}</p>
-<p dir="ltr" style="margin:0 0 6px;font-family:Consolas,'Courier New',monospace;font-size:30px;font-weight:800;letter-spacing:3px;color:${C.accent}">${esc(code)}</p>
+<p dir="ltr" class="code" style="margin:0 0 6px;font-family:Consolas,'Courier New',monospace;font-size:30px;font-weight:800;letter-spacing:3px;color:${C.accent}">${esc(code)}</p>
 <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#b4c2d6">${esc(L.codeHint)}</p>
 ${button(url, esc(L.track))}
 </td></tr></table>`;
@@ -279,9 +295,17 @@ ${button(url, esc(L.track))}
 function contactButtons(lang) {
     const L = t(lang);
     return `<p style="margin:26px 0 10px;color:${C.text2};font-size:14px">${esc(L.questions)}</p>
-${button(`tel:${SITE.phone}`, `&#128222; ${esc(L.call)}`, { bg: C.card, color: C.text, border: C.line })}
-${button(`https://wa.me/${SITE.whatsapp}`, `&#128172; ${esc(L.whatsapp)}`, { bg: C.green, color: C.greenText })}`;
+${button(`tel:${SITE.phone}`, esc(L.call), { bg: C.card, color: C.text, border: C.line })}
+${button(`https://wa.me/${SITE.whatsapp}`, esc(L.whatsapp), { bg: C.green, color: C.greenText })}`;
 }
+
+/** Small uppercase heading in the footer */
+const footLabel = (text) =>
+    `<div style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${C.accent}">${esc(text)}</div>`;
+
+/** Outlined link in the footer (website, LinkedIn, Facebook) */
+const pill = (href, label) =>
+    `<a href="${esc(href)}" target="_blank" style="display:inline-block;margin:0 6px 8px 0;padding:7px 14px;border:1px solid #2a3b55;border-radius:999px;color:#e8eef7;text-decoration:none;font-size:13px;font-weight:600">${label}</a>`;
 
 /** Page around every e-mail: logo header, white card, dark footer with the contact details */
 function layout(lang, inner, { preheader = '', audience = 'customer' } = {}) {
@@ -289,17 +313,35 @@ function layout(lang, inner, { preheader = '', audience = 'customer' } = {}) {
     const rtl = L.dir === 'rtl';
     const font = rtl ? FONT_AR : FONT;
     const align = rtl ? 'right' : 'left';
-    const footerNote = audience === 'customer' ? `<p style="margin:14px 0 0;font-size:11px;color:#6b7d95">${esc(L.footerNote)}</p>` : '';
+    const footerNote = audience === 'customer' ? `${esc(L.footerNote)}<br>` : '';
     return `<!doctype html>
 <html lang="${lang}" dir="${L.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>CNC Service</title></head>
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>CNC Service</title>
+<style>
+  a { color: inherit; }
+  @media only screen and (max-width: 620px) {
+    .outer { padding: 0 !important; }
+    .wrap { border-radius: 0 !important; }
+    .px { padding-left: 20px !important; padding-right: 20px !important; }
+    .body { padding-top: 26px !important; padding-bottom: 24px !important; }
+    .h1 { font-size: 22px !important; }
+    .btn { display: block !important; margin: 8px 0 !important; }
+    .info .il, .info .iv { display: block !important; width: auto !important; }
+    .info .il { padding-bottom: 0 !important; border-bottom: 0 !important; font-size: 12px !important; }
+    .info .iv { padding-top: 2px !important; text-align: ${align} !important; }
+    .cpad { padding: 18px !important; }
+    .code { font-size: 24px !important; letter-spacing: 2px !important; }
+    .col { display: block !important; width: 100% !important; padding: 0 0 18px !important; }
+  }
+</style></head>
 <body style="margin:0;padding:0;background:${C.page};font-family:${font};color:${C.text};-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td class="outer" align="center" style="padding:32px 16px">
+<!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="wrap" style="max-width:640px;margin:0 auto">
 
 <tr><td style="height:4px;line-height:4px;font-size:0;background:${C.accent};background-image:linear-gradient(90deg,${C.accent},${C.electric});border-radius:16px 16px 0 0">&nbsp;</td></tr>
-<tr><td style="background:${C.navy};padding:22px 28px">
+<tr><td class="px" style="background:${C.navy};padding:22px 36px">
   <table role="presentation" cellpadding="0" cellspacing="0" dir="ltr"><tr>
     <td style="vertical-align:middle;padding-right:12px"><img src="cid:logo" width="44" height="44" alt="" style="display:block;border:0"></td>
     <td style="vertical-align:middle;font-family:${DISPLAY}">
@@ -309,25 +351,41 @@ function layout(lang, inner, { preheader = '', audience = 'customer' } = {}) {
   </tr></table>
 </td></tr>
 
-<tr><td style="background:${C.card};padding:34px 32px 30px;text-align:${align};font-size:15px;line-height:1.65;color:${C.text2}">
+<tr><td class="px body" style="background:${C.card};padding:38px 40px 34px;text-align:${align};font-size:15px;line-height:1.65;color:${C.text2}">
 ${inner}
 </td></tr>
 
-<tr><td style="background:${C.navy};padding:24px 28px;border-radius:0 0 16px 16px;text-align:${align};font-size:13px;line-height:1.7;color:#b4c2d6">
-  <p style="margin:0 0 8px;font-family:${DISPLAY};font-size:14px;font-weight:700;color:#ffffff">${esc(L.tagline)}</p>
-  <p style="margin:0">&#128205; ${esc(L.address)}</p>
-  <p style="margin:0">&#128222; <a href="tel:${SITE.phone}" style="color:#e8eef7;text-decoration:none">${ltr(SITE.phoneDisplay)}</a>
-   &nbsp;·&nbsp; &#128172; <a href="https://wa.me/${SITE.whatsapp}" style="color:#e8eef7;text-decoration:none">${ltr(SITE.whatsappDisplay)}</a></p>
-  <p style="margin:0">&#9993;&#65039; <a href="mailto:${SITE.email}" style="color:#e8eef7;text-decoration:none">${SITE.email}</a></p>
-  <p style="margin:12px 0 0">
-    <a href="${siteUrl}/${lang}" style="color:${C.accent};text-decoration:none;font-weight:600">${esc(L.site)}</a> &nbsp;·&nbsp;
-    <a href="${SITE.linkedin}" style="color:${C.accent};text-decoration:none;font-weight:600">LinkedIn</a> &nbsp;·&nbsp;
-    <a href="${SITE.facebook}" style="color:${C.accent};text-decoration:none;font-weight:600">Facebook</a>
-  </p>
-  ${footerNote}
+<tr><td class="px" style="background:${C.navy};padding:30px 36px 8px;text-align:${align};font-size:14px;line-height:1.6;color:#b4c2d6">
+  <table role="presentation" cellpadding="0" cellspacing="0" dir="ltr" style="${rtl ? 'margin-left:auto' : ''}"><tr>
+    <td style="vertical-align:middle;padding-right:10px"><img src="cid:logo" width="32" height="32" alt="" style="display:block;border:0"></td>
+    <td style="vertical-align:middle;font-family:${DISPLAY};font-size:17px;font-weight:700;color:#ffffff">CNC <span style="color:${C.accent}">Service</span></td>
+  </tr></table>
+  <p style="margin:10px 0 0;color:#8193ab;font-size:13px">${esc(L.tagline)}</p>
+</td></tr>
+<tr><td class="px" style="background:${C.navy};padding:22px 36px 4px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #1e2d45"><tr>
+    <td class="col" width="55%" style="vertical-align:top;padding:20px ${rtl ? '0 0 0 16px' : '16px 0 0'};text-align:${align};font-size:14px;line-height:1.75;color:#b4c2d6">
+      ${footLabel(L.fContact)}
+      <span style="color:#8193ab">${esc(L.fPhone)}</span>&nbsp; <a href="tel:${SITE.phone}" style="color:#ffffff;text-decoration:none;font-weight:600">${ltr(SITE.phoneDisplay)}</a><br>
+      <span style="color:#8193ab">WhatsApp</span>&nbsp; <a href="https://wa.me/${SITE.whatsapp}" style="color:#ffffff;text-decoration:none;font-weight:600">${ltr(SITE.whatsappDisplay)}</a><br>
+      <span style="color:#8193ab">${esc(L.fMail)}</span>&nbsp; <a href="mailto:${SITE.email}" style="color:#ffffff;text-decoration:none;font-weight:600">${SITE.email}</a>
+    </td>
+    <td class="col" width="45%" style="vertical-align:top;padding:20px 0 0;text-align:${align};font-size:14px;line-height:1.75;color:#b4c2d6">
+      ${footLabel(L.fAddress)}
+      <a href="${SITE.maps}" target="_blank" style="color:#ffffff;text-decoration:none">${esc(L.address)}</a>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td class="px" style="background:${C.navy};padding:6px 36px 22px;text-align:${align}">
+  ${pill(`${siteUrl}/${lang}`, esc(L.site))}${pill(SITE.linkedin, 'LinkedIn')}${pill(SITE.facebook, 'Facebook')}
+</td></tr>
+<tr><td class="px" style="background:#08101d;padding:16px 36px;border-radius:0 0 16px 16px;text-align:${align};font-size:12px;line-height:1.6;color:#6b7d95">
+  ${footerNote}&copy; ${new Date().getFullYear()} CNC Service — Mongi Bey. ${esc(L.rights)}
 </td></tr>
 
-</table></td></tr></table></body></html>`;
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`;
 }
 
 // ---------- The three e-mails (built without sending, so they can be previewed) ----------
@@ -429,9 +487,9 @@ ${title(`${request.company}`, DISPLAY)}
  &nbsp;<span style="font-family:Consolas,'Courier New',monospace;color:${C.text};font-weight:700">${esc(request.trackingCode)}</span></p>
 
 <p style="margin:0 0 6px">
-${button(`tel:${request.phone}`, '&#128222; Rappeler')}
-${waNumber ? button(`https://wa.me/${waNumber}`, '&#128172; WhatsApp', { bg: C.green, color: C.greenText }) : ''}
-${button(`mailto:${request.email}?subject=${encodeURIComponent(`Votre demande ${request.trackingCode}`)}`, '&#9993;&#65039; Répondre', { bg: C.card, color: C.text, border: C.line })}
+${button(`tel:${request.phone}`, 'Rappeler')}
+${waNumber ? button(`https://wa.me/${waNumber}`, 'WhatsApp', { bg: C.green, color: C.greenText }) : ''}
+${button(`mailto:${request.email}?subject=${encodeURIComponent(`Votre demande ${request.trackingCode}`)}`, 'Répondre par e-mail', { bg: C.card, color: C.text, border: C.line })}
 </p>
 <p style="margin:0 0 20px;font-size:13px;color:${C.muted}">Contact préféré du client : <strong style="color:${C.text}">${esc(preferred)}</strong></p>
 
