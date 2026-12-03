@@ -35,6 +35,8 @@ Never commit `.env`: it is git-ignored. On Vercel, set the same variables in Pro
 Public:
 
 - `POST /api/requests` (multipart): create a request, up to 5 photos, 4 MB in total (Vercel refuses bodies over 4.5 MB; the website shrinks photos before sending). Returns the tracking code (`CNC-XXXXXX`). Rate-limited per IP; the limits are counted in MongoDB (`ratelimits` collection) so they hold on serverless hosts. At most 3 confirmation e-mails per address and day.
+  - Place of the job (required): `city`, `address` (5+ characters), and the point the customer confirmed on the map: `lat`, `lng` (must be in Tunisia), `placeSource` (`gps`, `link`, `search` or `pin`), `accuracy` (metres, GPS only), stored as `place`. Optional `mapsLink` (a Google Maps link or "lat, lng"; other links are refused). The workshop e-mail, the admin page and the export show the place with Google Maps and route links. The old site's `POST /submitForm/ajout` keeps the place optional.
+- `POST /api/requests/resolve-link` `{ link }`: the point behind a Google Maps link, for the form's map (short `maps.app.goo.gl` links are followed to Google only). Rate-limited like tracking.
 - `POST /api/requests/track` `{ code, contact }`: status of a request; `contact` is the e-mail or phone used (POST so it never appears in URLs or logs).
 - `GET /api/health`
 - `POST /submitForm/ajout`: old form endpoint, kept for compatibility (same rate limits as the new form).

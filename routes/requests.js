@@ -5,6 +5,7 @@ const { createLimiter, createDailyLimiter, trackLimiter } = require('../middlewa
 const { createRequestSchema, validate } = require('./validation');
 const { savePhotos, deletePhotos } = require('../services/photos');
 const mailer = require('../services/mailer');
+const geo = require('../services/geo');
 
 const router = express.Router();
 
@@ -48,6 +49,20 @@ async function createRequest(data, files = []) {
     ]);
     return { request, emails };
 }
+
+// POST /api/requests/resolve-link { link } — the point behind a Google Maps link, for the form's map.
+// Short links (maps.app.goo.gl) can only be read by following them, which a browser cannot do across sites.
+router.post('/resolve-link', trackLimiter, async (req, res, next) => {
+    try {
+        const link = String(req.body?.link || '').trim().slice(0, 500);
+        if (!geo.isMapsUrl(link)) return res.status(400).json({ error: 'Not a Google Maps link' });
+        const point = await geo.pointFromLink(link);
+        if (!point) return res.status(422).json({ error: 'No place found in this link' });
+        res.json(point);
+    } catch (error) {
+        next(error);
+    }
+});
 
 // POST /api/requests — new service request (multipart/form-data, optional "photos")
 router.post('/', createLimiter, createDailyLimiter, photos, dropBots, validate(createRequestSchema), async (req, res, next) => {

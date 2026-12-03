@@ -1,3 +1,4 @@
+const geo = require('../services/geo');
 const express = require('express');
 const Request = require('../models/Request');
 const C = require('../models/constants');
@@ -40,7 +41,7 @@ function buildFilter(query) {
     const q = String(query.q || '').trim();
     if (q) {
         const rx = new RegExp(escapeRegex(q), 'i');
-        filter.$or = ['trackingCode', 'company', 'contactName', 'phone', 'email', 'city', 'machineBrand', 'machineModel', 'description']
+        filter.$or = ['trackingCode', 'company', 'contactName', 'phone', 'email', 'city', 'address', 'machineBrand', 'machineModel', 'description']
             .map((field) => ({ [field]: rx }));
     }
     return filter;
@@ -73,8 +74,12 @@ router.get('/requests/export.csv', async (req, res, next) => {
         const items = await Request.find(buildFilter(req.query)).sort({ createdAt: -1 }).lean();
         const cols = ['trackingCode', 'createdAt', 'status', 'scheduledAt', 'urgency', 'type', 'machineCategory', 'machineBrand',
             'machineModel', 'controller', 'errorCode', 'company', 'contactName', 'phone', 'email', 'preferredContact', 'city',
-            'address', 'description', 'adminNotes'];
-        const csv = [cols.join(';'), ...items.map((r) => cols.map((c) => csvCell(r[c], c)).join(';'))].join('\r\n');
+            'address', 'googleMaps', 'location', 'description', 'adminNotes'];
+        const row = (r) => {
+            const place = geo.bestPlace(r);
+            return { ...r, googleMaps: place ? geo.mapsUrl(place) : '', location: geo.placeNote(place) };
+        };
+        const csv = [cols.join(';'), ...items.map(row).map((r) => cols.map((c) => csvCell(r[c], c)).join(';'))].join('\r\n');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="demandes-${new Date().toISOString().slice(0, 10)}.csv"`);
         res.send('﻿' + csv); // BOM so Excel reads accents correctly

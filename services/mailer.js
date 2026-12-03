@@ -1,3 +1,4 @@
+const geo = require('./geo');
 const nodemailer = require('nodemailer');
 const { mail, siteUrl } = require('../config/env');
 const logo = require('./email-logo');
@@ -480,6 +481,7 @@ function buildAdmin(request, attachments = []) {
     const brandModel = [request.machineBrand, request.machineModel].filter(Boolean).join(' · ');
     const photoCount = attachments.length;
     const preferred = F.preferred[request.preferredContact] || request.preferredContact;
+    const place = geo.bestPlace(request);
     const inner = `${banner ? `<div style="margin:0 0 22px;padding:12px 16px;border-radius:12px;background:${banner.bg};color:${banner.color};font-weight:800;font-size:14px;letter-spacing:.3px">${banner.text}</div>` : ''}
 ${eyebrow('Nouvelle demande')}
 ${title(`${request.company}`, DISPLAY)}
@@ -490,6 +492,7 @@ ${title(`${request.company}`, DISPLAY)}
 ${button(`tel:${request.phone}`, 'Rappeler')}
 ${waNumber ? button(`https://wa.me/${waNumber}`, 'WhatsApp', { bg: C.green, color: C.greenText }) : ''}
 ${button(`mailto:${request.email}?subject=${encodeURIComponent(`Votre demande ${request.trackingCode}`)}`, 'Répondre par e-mail', { bg: C.card, color: C.text, border: C.line })}
+${place ? button(geo.directionsUrl(place), '&#128205; Itinéraire', { bg: C.navy, color: '#ffffff' }) : ''}
 </p>
 <p style="margin:0 0 20px;font-size:13px;color:${C.muted}">Contact préféré du client : <strong style="color:${C.text}">${esc(preferred)}</strong></p>
 
@@ -501,6 +504,8 @@ ${infoTable([
         ['E-mail', `<a href="mailto:${esc(request.email)}" style="color:${C.text};text-decoration:none">${esc(request.email)}</a>`],
         ['Ville', esc(request.city)],
         ['Adresse', esc(request.address)],
+        ['Localisation', place ? `<a href="${esc(geo.mapsUrl(place))}" target="_blank" style="color:${C.text}">Voir sur Google Maps</a><br><span style="font-weight:400;font-size:12px;color:${C.muted}">${esc(geo.placeNote(place))}</span>` : ''],
+        ['Lien du client', request.mapsLink && geo.isMapsUrl(request.mapsLink) ? `<a href="${esc(request.mapsLink)}" target="_blank" style="color:${C.text};font-weight:400;font-size:12px">${esc(request.mapsLink)}</a>` : ''],
         ['Langue', { fr: 'Français', ar: 'Arabe', en: 'Anglais' }[request.language] || esc(request.language)],
     ], 'left')}
 

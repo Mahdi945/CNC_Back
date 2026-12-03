@@ -2,7 +2,7 @@
 // It maps the old form fields onto the new Request model so old deployments keep working.
 // It shares the rate limits of the new form, so it cannot be used to get around them.
 const express = require('express');
-const { createRequestSchema } = require('./validation');
+const { legacyRequestSchema } = require('./validation');
 const { createRequest } = require('./requests');
 const { createLimiter, createDailyLimiter } = require('../middleware/rateLimit');
 
@@ -18,7 +18,7 @@ const LEGACY_MACHINES = {
 
 router.post('/ajout', createLimiter, createDailyLimiter, async (req, res, next) => {
     const b = req.body || {};
-    const parsed = createRequestSchema.safeParse({
+    const parsed = legacyRequestSchema.safeParse({
         machineCategory: LEGACY_MACHINES[b.typeMachine] || 'other',
         machineModel: b.refMachine,
         description: b.descriptionPanne,
