@@ -86,6 +86,9 @@ const T = {
         scheduledLabel: 'Date d’intervention',
         noteFrom: 'Message de Mongi Bey',
         cancelledText: 'Cette demande a été annulée. Pour toute question, contactez-nous.',
+        reviewTitle: 'Votre avis compte',
+        reviewText: 'L’intervention est terminée. Une minute pour dire comment elle s’est passée ? Votre avis aide d’autres entreprises à nous faire confiance.',
+        reviewButton: 'Donner mon avis',
         questions: 'Une question ? Répondez à cet e-mail ou contactez Mongi Bey directement.',
         call: 'Appeler',
         whatsapp: 'WhatsApp',
@@ -146,6 +149,9 @@ const T = {
         scheduledLabel: 'Visit date',
         noteFrom: 'Message from Mongi Bey',
         cancelledText: 'This request has been cancelled. If you have any question, contact us.',
+        reviewTitle: 'Your opinion matters',
+        reviewText: 'The job is done. Could you take a minute to tell us how it went? Your review helps other companies trust us.',
+        reviewButton: 'Leave a review',
         questions: 'A question? Reply to this e-mail or contact Mongi Bey directly.',
         call: 'Call',
         whatsapp: 'WhatsApp',
@@ -206,6 +212,9 @@ const T = {
         scheduledLabel: 'موعد التدخل',
         noteFrom: 'رسالة من منجي باي',
         cancelledText: 'تم إلغاء هذا الطلب. لأي سؤال، اتصلوا بنا.',
+        reviewTitle: 'رأيكم يهمّنا',
+        reviewText: 'تمّ إنجاز التدخّل. هل تمنحوننا دقيقة لتخبرونا كيف جرى؟ رأيكم يساعد شركات أخرى على الثقة بنا.',
+        reviewButton: 'أعطِ رأيك',
         questions: 'سؤال؟ أجيبوا على هذا البريد أو اتصلوا بمنجي باي مباشرة.',
         call: 'اتصال',
         whatsapp: 'واتساب',
@@ -462,7 +471,11 @@ ${showDate ? `<table role="presentation" width="100%" cellpadding="0" cellspacin
 ${note ? `<div style="margin:22px 0 0;padding:14px 18px;background:${C.soft};${quoteBorder}:4px solid ${C.accent};border-radius:10px">
 <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${C.muted};font-weight:700;margin-bottom:6px">${esc(L.noteFrom)}</div>
 <div style="color:${C.text};font-size:15px">${nl2br(note)}</div></div>` : ''}
-<p style="margin:26px 0 0">${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}`, esc(L.track))}</p>
+${request.status === 'done' && statusChanged ? `<div style="margin:24px 0 0;padding:18px 20px;background:${C.accentSoft};border:1px solid #ffd8b0;border-radius:14px">
+<div style="font-family:${font};font-size:17px;font-weight:700;color:${C.text}">&#11088; ${esc(L.reviewTitle)}</div>
+<p style="margin:6px 0 12px;font-size:14px">${esc(L.reviewText)}</p>
+${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}#avis`, esc(L.reviewButton))}</div>` : ''}
+<p style="margin:26px 0 0">${button(`${siteUrl}/${lang}/suivi?code=${encodeURIComponent(request.trackingCode)}`, esc(L.track), request.status === 'done' && statusChanged ? { bg: C.card, color: C.text, border: C.line } : undefined)}</p>
 ${contactButtons(lang)}`;
     const preheader = showDate && dateChanged ? L.datePreheader(dateShort) : L.statusPreheader(statusText);
     return { to: request.email, replyTo: SITE.email, subject, html: layout(lang, inner, { preheader }) };
@@ -536,6 +549,23 @@ ${photoCount ? `<p style="margin:16px 0 0;font-size:14px;color:${C.text2}">&#128
     };
 }
 
+/** Workshop: a customer left a review (waits for approval in the admin). */
+function buildReview(review, request) {
+    const stars = '&#9733;'.repeat(review.rating) + `<span style="color:${C.line}">${'&#9733;'.repeat(5 - review.rating)}</span>`;
+    const inner = `${eyebrow('Nouvel avis client')}
+${title(`${review.name}`, DISPLAY)}
+<p style="margin:0 0 16px;font-size:26px;letter-spacing:2px;color:${C.accent}">${stars}</p>
+${review.comment ? `<div style="padding:14px 18px;background:${C.soft};border-left:4px solid ${C.accent};border-radius:10px;color:${C.text};font-size:15px">${nl2br(review.comment)}</div>` : `<p style="margin:0;color:${C.muted}">(sans commentaire)</p>`}
+<p style="margin:18px 0 0;font-size:14px;color:${C.muted}">Demande <strong style="font-family:Consolas,'Courier New',monospace;color:${C.text}">${esc(request.trackingCode)}</strong> · ${esc(request.company)}${request.city ? ` · ${esc(request.city)}` : ''}</p>
+<p style="margin:18px 0 0">L’avis n’est pas encore visible sur le site : publiez-le ou masquez-le depuis l’espace admin.</p>
+<p style="margin:22px 0 0">${button(`${siteUrl}/admin/avis`, 'Voir les avis', { bg: C.navy, color: '#ffffff' })}</p>`;
+    return {
+        to: mail.to,
+        subject: `Nouvel avis ${review.rating}/5 — ${request.company}`,
+        html: layout('fr', inner, { audience: 'admin', preheader: `${review.rating}/5 · ${review.comment.slice(0, 90)}` }),
+    };
+}
+
 // ---------- Sending ----------
 
 /** Sends an e-mail. Never throws: resolves to { status: 'sent' | 'disabled' | 'failed' | 'skipped' }. */
@@ -567,9 +597,15 @@ function confirmCustomer(request) {
     return send(buildConfirm(request));
 }
 
+/** Tells the workshop about a new review. */
+function notifyReview(review, request) {
+    if (!mail.to) return Promise.resolve({ status: 'skipped' });
+    return send(buildReview(review, request));
+}
+
 /** Tells the customer about a change on their request. */
 function notifyStatusChange(request, change = {}) {
     return send(buildStatusChange(request, change));
 }
 
-module.exports = { enabled, notifyAdmin, confirmCustomer, notifyStatusChange, buildAdmin, buildConfirm, buildStatusChange };
+module.exports = { enabled, notifyAdmin, confirmCustomer, notifyStatusChange, notifyReview, buildAdmin, buildConfirm, buildStatusChange, buildReview };

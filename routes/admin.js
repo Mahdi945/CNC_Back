@@ -1,6 +1,8 @@
 const geo = require('../services/geo');
 const express = require('express');
 const Request = require('../models/Request');
+const Review = require('../models/Review');
+const Visit = require('../models/Visit');
 const C = require('../models/constants');
 const { requireAdmin } = require('../middleware/auth');
 const { updateRequestSchema, validate } = require('./validation');
@@ -198,6 +200,152 @@ router.get('/stats', async (req, res, next) => {
             byMachine: byMachine.map((m) => ({ machine: m._id, count: m.count })),
             last30Days,
             avgResolutionHours: resolution[0]?.avgHours ?? null,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// ---------- Reviews ----------
+
+// GET /api/admin/reviews?status=pending|approved|hidden — newest first, with the count of each status
+router.get('/reviews', async (req, res, next) => {
+    try {
+        const filter = C.REVIEW_STATUSES.includes(req.query.status) ? { status: req.query.status } : {};
+        const [items, byStatus] = await Promise.all([
+            Review.find(filter).sort({ createdAt: -1 }).limit(200).populate('request', 'company contactName phone city'),
+            Review.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+        ]);
+        const counts = Object.fromEntries(C.REVIEW_STATUSES.map((st) => [st, 0]));
+        for (const b of byStatus) counts[b._id] = b.count;
+        res.json({ items, counts });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// PATCH /api/admin/reviews/:id { status: "approved" | "hidden" | "pending" }
+router.patch('/reviews/:id', async (req, res, next) => {
+    try {
+        const status = req.body?.status;
+        if (!C.REVIEW_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+        const review = await Review.findByIdAndUpdate(req.params.id, { status }, { new: true }).populate('request', 'company contactName phone city');
+        if (!review) return res.status(404).json({ error: 'Not found' });
+        res.json(review);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// DELETE /api/admin/reviews/:id (the customer may then leave a new one)
+router.delete('/reviews/:id', async (req, res, next) => {
+    try {
+        const review = await Review.findByIdAndDelete(req.params.id);
+        if (!review) return res.status(404).json({ error: 'Not found' });
+        res.status(204).end();
+    } catch (error) {
+        next(error);
+    }
+});
+
+// ---------- Website traffic ----------
+
+/** Counts per value of one field, biggest first: [{ key, count }] */
+const countBy = (match, field, limit = 10) =>
+    Visit.aggregate([
+        { $match: match },
+        { $group: { _id: `$${field}`, count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+        { $limit: limit },
+    ]).then((rows) => rows.map((r) => ({ key: r._id ?? '', count: r.count })));
+
+/** Visitors of the hits matching: distinct per day, added up over the days */
+const visitorDays = (match) =>
+    Visit.aggregate([{ $match: match }, { $group: { _id: { d: '$day', v: '$visitor' } } }, { $count: 'n' }]).then((r) => r[0]?.n ?? 0);
+
+// GET /api/admin/traffic?days=7|30|90 — who visits the website, from where, and what they do
+router.get('/traffic', async (req, res, next) => {
+    try {
+        const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+        // Midnight in Tunisia (UTC+1 all year) at the start of the period, and of the period before it
+        const todayStart = new Date(`${tunisDay(new Date())}T00:00:00+01:00`).getTime();
+        const since = new Date(todayStart - (days - 1) * DAY);
+        const prevSince = new Date(since.getTime() - days * DAY);
+        const keys = (start) => Array.from({ length: days }, (_, i) => tunisDay(new Date(start.getTime() + i * DAY + 12 * 3600 * 1000)));
+        const dayKeys = keys(since);
+        const views = { day: { $in: dayKeys }, kind: 'view' };
+        const entries = { ...views, entry: true };
+        const prevViews = { day: { $in: keys(prevSince) }, kind: 'view' };
+
+        const [
+            daily, visitors, prevVisitors, pageViews, prevPageViews, visits, prevVisits,
+            pages, sources, countries, devices, languages, hours, events, formVisitors, requests, prevRequests, prevSent,
+        ] = await Promise.all([
+            Visit.aggregate([
+                { $match: views },
+                { $group: { _id: '$day', views: { $sum: 1 }, people: { $addToSet: '$visitor' } } },
+                { $project: { views: 1, visitors: { $size: '$people' } } },
+            ]),
+            visitorDays(views),
+            visitorDays(prevViews),
+            Visit.countDocuments(views),
+            Visit.countDocuments(prevViews),
+            Visit.countDocuments(entries),
+            Visit.countDocuments({ ...prevViews, entry: true }),
+            Visit.aggregate([
+                { $match: views },
+                { $group: { _id: '$path', views: { $sum: 1 }, people: { $addToSet: { d: '$day', v: '$visitor' } } } },
+                { $project: { views: 1, visitors: { $size: '$people' } } },
+                { $sort: { views: -1, _id: 1 } },
+                { $limit: 10 },
+            ]),
+            countBy(entries, 'source', 8),
+            countBy(entries, 'country', 8),
+            countBy(entries, 'device', 3),
+            countBy(entries, 'lang', 3),
+            Visit.aggregate([
+                { $match: views },
+                { $group: { _id: { $hour: { date: '$at', timezone: 'Africa/Tunis' } }, count: { $sum: 1 } } },
+            ]),
+            // Actions: distinct visitors (per day) who did each one, and the total number of times
+            Visit.aggregate([
+                { $match: { day: { $in: dayKeys }, kind: 'event' } },
+                { $group: { _id: { e: '$event', d: '$day', v: '$visitor' }, times: { $sum: 1 } } },
+                { $group: { _id: '$_id.e', visitors: { $sum: 1 }, times: { $sum: '$times' } } },
+            ]),
+            visitorDays({ ...views, path: '/demande' }),
+            Request.countDocuments({ createdAt: { $gte: since } }),
+            Request.countDocuments({ createdAt: { $gte: prevSince, $lt: since } }),
+            visitorDays({ day: prevViews.day, kind: 'event', event: 'form_sent' }),
+        ]);
+
+        const byDay = Object.fromEntries(daily.map((d) => [d._id, d]));
+        const ev = Object.fromEntries(events.map((e) => [e._id, { visitors: e.visitors, times: e.times }]));
+
+        res.json({
+            days,
+            // sent: counted visitors who sent the form (the request rate compares it with visitors: same people)
+            totals: { visitors, pageViews, visits, requests, sent: ev.form_sent?.visitors ?? 0 },
+            previous: { visitors: prevVisitors, pageViews: prevPageViews, visits: prevVisits, requests: prevRequests, sent: prevSent },
+            daily: dayKeys.map((date) => ({ date, visitors: byDay[date]?.visitors ?? 0, views: byDay[date]?.views ?? 0 })),
+            pages: pages.map((p) => ({ path: p._id, views: p.views, visitors: p.visitors })),
+            sources,
+            countries,
+            devices,
+            languages,
+            byHour: Array.from({ length: 24 }, (_, h) => hours.find((x) => x._id === h)?.count ?? 0),
+            contacts: {
+                call: ev.call?.times ?? 0,
+                whatsapp: ev.whatsapp?.times ?? 0,
+                email: ev.email?.times ?? 0,
+                track: ev.track?.times ?? 0,
+            },
+            funnel: [
+                { step: 'form', visitors: formVisitors },
+                { step: 'form_step2', visitors: ev.form_step2?.visitors ?? 0 },
+                { step: 'form_step3', visitors: ev.form_step3?.visitors ?? 0 },
+                { step: 'form_sent', visitors: ev.form_sent?.visitors ?? 0 },
+            ],
         });
     } catch (error) {
         next(error);

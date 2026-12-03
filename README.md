@@ -38,7 +38,10 @@ Public:
   - Place of the job (required): `city`, one of the 24 governorates (French names, list in `models/constants.js`), and `address` (5+ characters). The website builds the address from three fields: street number (optional), street and town, e.g. `14 Rue Socrate, Bir El Bey`. It is not checked against a map; the admin page and the e-mail link to a Google Maps search of it. A point (`lat`, `lng` in Tunisia, `addressLabel`) is still accepted and stored as `place` if sent.
 
     The workshop e-mail, the admin page and the export show the place with Google Maps and route links. The old site's `POST /submitForm/ajout` keeps the place optional and the city free.
-- `POST /api/requests/track` `{ code, contact }`: status of a request; `contact` is the e-mail or phone used (POST so it never appears in URLs or logs).
+- `POST /api/requests/track` `{ code, contact }`: status of a request; `contact` is the e-mail or phone used (POST so it never appears in URLs or logs). Its `review` field says whether the customer may leave a review (job done, none sent yet).
+- `POST /api/reviews` `{ code, contact, rating 1–5, comment, name, language }`: review of a finished request, checked like the tracking page, one per request. Saved as `pending`; the workshop gets an e-mail. Shown on the website only once approved.
+- `GET /api/reviews`: approved reviews (newest 24) with their count and average.
+- `POST /api/visits`: website statistics, sent with `navigator.sendBeacon` (text/plain JSON). No cookie and no IP stored: a visitor is a hash of IP + browser + day with a secret (`VISIT_SALT`, or `JWT_SECRET` if not set), so the same person counts once a day and cannot be followed from day to day. Robots and admin pages are ignored; the country comes from Vercel's `x-vercel-ip-country` header. Kept 13 months (TTL index).
 - `GET /api/health`
 - `POST /submitForm/ajout`: old form endpoint, kept for compatibility (same rate limits as the new form).
 
@@ -49,3 +52,5 @@ Admin (Bearer token from `POST /api/auth/login`):
 - `GET | PATCH | DELETE /api/admin/requests/:id`: PATCH changes status, visit date, notes and can e-mail the customer (on a new status, a new visit date or a message); its answer says in `notification` whether the e-mail was `sent`, `failed`, `disabled` or not needed (`none`)
 - `GET /api/admin/photos/:fileId`
 - `GET /api/admin/stats`: totals, by status and machine, last 30 days, average resolution time
+- `GET /api/admin/traffic?days=7|30|90`: website visitors, page views, sources, pages, countries, devices, languages, hours, contact clicks, form funnel, requests and the request rate (counted visitors who sent the form, out of counted visitors), with the period before for comparison
+- `GET /api/admin/reviews?status=pending|approved|hidden`, `PATCH /api/admin/reviews/:id` `{ status }`, `DELETE /api/admin/reviews/:id`: review moderation

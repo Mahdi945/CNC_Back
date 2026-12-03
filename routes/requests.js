@@ -1,5 +1,6 @@
 const express = require('express');
 const Request = require('../models/Request');
+const Review = require('../models/Review');
 const { photos, dropBots } = require('../middleware/upload');
 const { createLimiter, createDailyLimiter, trackLimiter } = require('../middleware/rateLimit');
 const { createRequestSchema, validate } = require('./validation');
@@ -60,25 +61,38 @@ router.post('/', createLimiter, createDailyLimiter, photos, dropBots, validate(c
     }
 });
 
+/**
+ * The request with this tracking code, if the contact (e-mail, or the last 8 digits of the phone) matches it; otherwise null.
+ * Also used to check who may leave a review.
+ */
+async function findTracked(rawCode, rawContact) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    const contact = String(rawContact || '').trim().toLowerCase();
+    if (!code || !contact || code.length > 20 || contact.length > 120) return null;
+    const request = await Request.findOne({ trackingCode: code });
+    const matches =
+        request &&
+        (request.email === contact || (digits(contact).length === 8 && digits(request.phone) === digits(contact)));
+    return matches ? request : null;
+}
+
 // POST /api/requests/track { code: "CNC-XXXXXX", contact: "<phone or e-mail used in the request>" }
 // (POST rather than GET so the customer's e-mail or phone never appears in URLs and server logs)
 router.post('/track', trackLimiter, async (req, res, next) => {
     try {
-        const code = String(req.body?.code || '').trim().toUpperCase();
-        const contact = String(req.body?.contact || '').trim().toLowerCase();
-        if (!code || !contact) return res.status(400).json({ error: 'Code and contact are required' });
-        if (code.length > 20 || contact.length > 120) return res.status(404).json({ error: 'No request found with this code and contact' });
+        if (!req.body?.code || !req.body?.contact) return res.status(400).json({ error: 'Code and contact are required' });
+        const request = await findTracked(req.body.code, req.body.contact);
+        if (!request) return res.status(404).json({ error: 'No request found with this code and contact' });
 
-        const request = await Request.findOne({ trackingCode: code });
-        const matches =
-            request &&
-            (request.email === contact || (digits(contact).length === 8 && digits(request.phone) === digits(contact)));
-        if (!matches) return res.status(404).json({ error: 'No request found with this code and contact' });
-
-        res.json(request.toPublic());
+        // A finished request may be reviewed once
+        const review = request.status === 'done' ? await Review.findOne({ request: request._id }, { rating: 1, status: 1 }) : null;
+        res.json({
+            ...request.toPublic(),
+            review: { allowed: request.status === 'done' && !review, sent: !!review, rating: review?.rating ?? null },
+        });
     } catch (error) {
         next(error);
     }
 });
 
-module.exports = { router, createRequest };
+module.exports = { router, createRequest, findTracked };

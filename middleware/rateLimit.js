@@ -22,4 +22,7 @@ module.exports = {
     createDailyLimiter: limiter('create-day', 24 * 60 * MIN, 25, 'Too many requests today, please call us.'),
     trackLimiter: limiter('track', 15 * MIN, 40, 'Too many searches, please try again in a few minutes.'),
     loginLimiter: limiter('login', 15 * MIN, 10, 'Too many login attempts, try again in 15 minutes.'),
+    reviewLimiter: limiter('review', 60 * MIN, 10, 'Too many attempts, please try again later.'),
+    // Statistics beacons: generous (one per page), only stops floods
+    visitLimiter: limiter('visit', 15 * MIN, 300, 'Too many requests.'),
 };

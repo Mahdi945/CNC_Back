@@ -28,6 +28,8 @@ app.get('/api/health', (req, res) => res.json({ ok: true, mail: mailer.enabled }
 app.use('/api/requests', require('./routes/requests').router);
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api/visits', require('./routes/visits'));
 app.use('/submitForm', require('./routes/submitForm')); // legacy
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
