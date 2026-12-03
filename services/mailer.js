@@ -34,7 +34,7 @@ const T = {
         statusLabel: 'Nouveau statut',
         scheduledLabel: 'Date prévue',
         noteLabel: 'Message',
-        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie · +216 98 209 018',
+        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisie · Tél. +216 98 209 018 · WhatsApp +216 99 209 018',
     },
     en: {
         dir: 'ltr',
@@ -53,7 +53,7 @@ const T = {
         statusLabel: 'New status',
         scheduledLabel: 'Scheduled for',
         noteLabel: 'Message',
-        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia · +216 98 209 018',
+        footer: 'Bir El Bey, Hammam Lif, Ben Arous — Tunisia · Tel. +216 98 209 018 · WhatsApp +216 99 209 018',
     },
     ar: {
         dir: 'rtl',
@@ -72,7 +72,7 @@ const T = {
         statusLabel: 'الحالة الجديدة',
         scheduledLabel: 'الموعد المحدد',
         noteLabel: 'رسالة',
-        footer: 'بئر الباي، حمام الأنف، بن عروس — تونس · ⁦+216 98 209 018⁩',
+        footer: 'بئر الباي، حمام الأنف، بن عروس — تونس · الهاتف ⁦+216 98 209 018⁩ · واتساب ⁦+216 99 209 018⁩',
     },
 };
 
