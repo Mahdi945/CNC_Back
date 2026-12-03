@@ -26,7 +26,7 @@ const base = {
     city: 'Ben Arous',
     address: 'Zone industrielle',
     preferredContact: 'whatsapp',
-    status: 'new',
+    status: 'in_progress',
 };
 /** A date some days from now at a given hour (so the previews always show visits still to come) */
 const day = (days, hour) => {

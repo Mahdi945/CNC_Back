@@ -279,11 +279,15 @@ function infoTable(rows, align) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="info" style="border-collapse:separate;background:${C.soft};border:1px solid ${C.line};border-radius:14px;overflow:hidden">${body}</table>`;
 }
 
-/** Progress tracker like on the website: Reçue → Planifiée → En cours → Terminée */
+/**
+ * Progress tracker like on the website: Reçue → En cours → Terminée.
+ * The middle step names what is going on: in progress, a visit planned, or waiting for parts.
+ */
 function tracker(lang, status) {
     const L = t(lang);
-    const flow = ['new', 'scheduled', 'in_progress', 'done'];
-    const current = status === 'waiting_parts' ? 2 : flow.indexOf(status);
+    const flow = ['new', 'in_progress', 'done'];
+    const middle = status === 'scheduled' || status === 'waiting_parts';
+    const current = middle ? 1 : flow.indexOf(status);
     const cells = flow
         .map((s, i) => {
             const done = i < current || (i === current && s === 'done');
@@ -293,14 +297,14 @@ function tracker(lang, status) {
                 : active
                   ? `background:${C.accentSoft};color:${C.accentDeep};border:2px solid ${C.accent}`
                   : `background:${C.card};color:#9aa8ba;border:2px solid ${C.line}`;
-            const label = i === current && status === 'waiting_parts' ? L.status.waiting_parts : L.status[s];
-            return `<td width="25%" align="center" style="vertical-align:top;padding:0 4px">
+            const label = i === current && middle ? L.status[status] : L.status[s];
+            return `<td width="33%" align="center" style="vertical-align:top;padding:0 4px">
 <div style="width:30px;height:30px;line-height:30px;border-radius:50%;margin:0 auto 8px;font-size:13px;font-weight:800;${dot}">${done ? '&#10003;' : i + 1}</div>
 <div style="font-size:12px;line-height:1.35;font-weight:${active || done ? 700 : 500};color:${active ? C.accentDeep : done ? C.text : C.muted}">${esc(label)}</div></td>`;
         })
         .join('');
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 4px">
-<tr><td colspan="4" style="padding:0 12.5%"><div style="height:2px;background:${C.line};margin:15px 0 -17px"></div></td></tr>
+<tr><td colspan="3" style="padding:0 16.5%"><div style="height:2px;background:${C.line};margin:15px 0 -17px"></div></td></tr>
 <tr>${cells}</tr></table>`;
 }
 
@@ -433,7 +437,7 @@ function buildConfirm(request) {
 ${title(L.confirmTitle, font)}
 <p style="margin:0">${esc(L.confirmBody)}</p>
 ${codeCard(lang, request.trackingCode)}
-${tracker(lang, 'new')}
+${tracker(lang, 'in_progress')}
 ${urgent ? `<p style="margin:22px 0 0;padding:12px 14px;border-radius:12px;background:${C.redSoft};color:#991b1b;font-size:14px;font-weight:600">&#9888;&#65039; ${esc(L.urgentNote)}</p>` : ''}
 <h2 style="margin:28px 0 12px;font-family:${font};font-size:18px;color:${C.text}">${esc(L.recapTitle)}</h2>
 ${infoTable([

@@ -79,7 +79,8 @@ const requestSchema = new mongoose.Schema(
         language: { type: String, enum: C.LANGUAGES, default: 'fr' },
 
         // Follow-up (admin)
-        status: { type: String, enum: C.STATUSES, default: 'new', index: true },
+        // A new request starts "in progress" (Mongi Bey takes it in hand at once). 'new' stays for old history entries.
+        status: { type: String, enum: C.STATUSES, default: 'in_progress', index: true },
         visits: { type: [visitSchema], default: [] }, // sorted by date
         scheduledAt: { type: Date, default: null }, // before visits: the one visit date (read through visitsOf)
         history: { type: [historySchema], default: [] },
@@ -108,7 +109,8 @@ requestSchema.methods.toPublic = function () {
         visits: visitsOf(this).map(({ at, label }) => ({ at, label })),
         createdAt: this.createdAt,
         updatedAt: this.updatedAt,
-        history: this.history.map((h) => ({ status: h.status, at: h.at })),
+        // With the messages written for the customer (the private notes stay out)
+        history: this.history.map((h) => ({ status: h.status, at: h.at, note: h.note || '' })),
     };
 };
 
